@@ -10,19 +10,28 @@ import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.core.domain.PageResult;
 import org.dromara.quiz.domain.Course;
+import org.dromara.quiz.domain.CourseBank;
 import org.dromara.quiz.domain.CourseEnrollment;
+import org.dromara.quiz.domain.CourseVideo;
+import org.dromara.quiz.domain.CourseVideoChapter;
 import org.dromara.quiz.domain.TrainingProject;
 import org.dromara.quiz.domain.WorkType;
+import org.dromara.quiz.domain.vo.AppCourseVideoVo;
+import org.dromara.quiz.domain.vo.CourseChapterVo;
 import org.dromara.quiz.domain.vo.CourseVo;
 import org.dromara.quiz.domain.vo.WorkTypeVo;
 import org.dromara.quiz.enums.EnrollmentStatus;
+import org.dromara.quiz.mapper.CourseBankMapper;
 import org.dromara.quiz.mapper.CourseEnrollmentMapper;
 import org.dromara.quiz.mapper.CourseMapper;
+import org.dromara.quiz.mapper.CourseVideoChapterMapper;
+import org.dromara.quiz.mapper.CourseVideoMapper;
 import org.dromara.quiz.mapper.TrainingProjectMapper;
 import org.dromara.quiz.mapper.WorkTypeMapper;
 import org.dromara.quiz.service.IAppCourseService;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +48,9 @@ public class AppCourseServiceImpl implements IAppCourseService {
     private final TrainingProjectMapper projectMapper;
     private final CourseMapper courseMapper;
     private final CourseEnrollmentMapper enrollmentMapper;
+    private final CourseBankMapper courseBankMapper;
+    private final CourseVideoChapterMapper chapterMapper;
+    private final CourseVideoMapper videoMapper;
 
     @Override
     public List<WorkTypeVo> workTypes() {
@@ -80,6 +92,8 @@ public class AppCourseServiceImpl implements IAppCourseService {
         }
         CourseVo vo = MapstructUtils.convert(course, CourseVo.class);
         fillAuthorized(List.of(vo), userId);
+        vo.setBankCount(Math.toIntExact(courseBankMapper.selectCount(
+            Wrappers.lambdaQuery(CourseBank.class).eq(CourseBank::getCourseId, courseId))));
         return vo;
     }
 
@@ -109,6 +123,72 @@ public class AppCourseServiceImpl implements IAppCourseService {
             })
             .toList();
         return PageResult.build(records, enrollments.getTotal());
+    }
+
+    @Override
+    public List<CourseChapterVo> chapters(Long courseId, Long userId) {
+        Course course = courseMapper.selectById(courseId);
+        if (course == null || !"ON".equals(course.getStatus())) {
+            throw new ServiceException("课程不存在或已下架");
+        }
+        boolean authorized = userId != null && isAuthorized(userId, courseId);
+        List<CourseVideoChapter> chapters = chapterMapper.selectList(
+            Wrappers.lambdaQuery(CourseVideoChapter.class)
+                .eq(CourseVideoChapter::getCourseId, courseId)
+                .eq(CourseVideoChapter::getStatus, "ON")
+                .orderByAsc(CourseVideoChapter::getSort));
+        if (chapters.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> chapterIds = chapters.stream().map(CourseVideoChapter::getId).collect(Collectors.toSet());
+        Map<Long, List<CourseVideo>> videosByChapter = videoMapper.selectList(
+                Wrappers.lambdaQuery(CourseVideo.class)
+                    .in(CourseVideo::getChapterId, chapterIds)
+                    .eq(CourseVideo::getStatus, "ON")
+                    .orderByAsc(CourseVideo::getSort)
+                    .orderByAsc(CourseVideo::getId))
+            .stream()
+            .collect(Collectors.groupingBy(CourseVideo::getChapterId, LinkedHashMap::new, Collectors.toList()));
+        return chapters.stream().map(ch -> {
+            CourseChapterVo vo = new CourseChapterVo();
+            vo.setId(ch.getId());
+            vo.setName(ch.getName());
+            vo.setSort(ch.getSort());
+            vo.setVideos(videosByChapter.getOrDefault(ch.getId(), List.of()).stream()
+                .map(v -> toVideoVo(v, authorized)).toList());
+            return vo;
+        }).toList();
+    }
+
+    /**
+     * 课时视图转换（播放地址按授权控制：已授权或试看课时可播放，其余不下发地址）
+     */
+    private AppCourseVideoVo toVideoVo(CourseVideo video, boolean authorized) {
+        AppCourseVideoVo vo = new AppCourseVideoVo();
+        vo.setId(video.getId());
+        vo.setChapterId(video.getChapterId());
+        vo.setTitle(video.getTitle());
+        vo.setDuration(video.getDuration());
+        vo.setFreeTrial(video.getFreeTrial());
+        boolean playable = authorized || Integer.valueOf(1).equals(video.getFreeTrial());
+        vo.setPlayable(playable);
+        if (playable) {
+            // 优先 HLS 转码地址，回退原始地址（生产环境建议替换为防盗链临时地址）
+            vo.setPlayUrl(StrUtil.blankToDefault(video.getHlsUrl(), video.getFileUrl()));
+        }
+        return vo;
+    }
+
+    /**
+     * 单课程授权判断（ACTIVE）
+     */
+    private boolean isAuthorized(Long userId, Long courseId) {
+        return enrollmentMapper.selectCount(
+                Wrappers.lambdaQuery(CourseEnrollment.class)
+                    .eq(CourseEnrollment::getUserId, userId)
+                    .eq(CourseEnrollment::getCourseId, courseId)
+                    .eq(CourseEnrollment::getStatus, EnrollmentStatus.ACTIVE.getCode()))
+            > 0;
     }
 
     /**

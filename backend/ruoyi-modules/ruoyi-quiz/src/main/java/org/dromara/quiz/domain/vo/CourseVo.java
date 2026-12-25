@@ -110,6 +110,11 @@ public class CourseVo implements Serializable {
     private java.time.LocalDateTime createdAt;
 
     /**
+     * 绑定题库数（学员端详情动态填充）
+     */
+    private Integer bankCount;
+
+    /**
      * 当前学员是否已获授权（学员端动态填充：true 已解锁）
      */
     private Boolean authorized;

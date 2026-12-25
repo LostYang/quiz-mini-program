@@ -5,6 +5,7 @@ import org.dromara.common.core.domain.R;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.core.domain.PageResult;
 import org.dromara.common.web.core.BaseController;
+import org.dromara.quiz.domain.vo.CourseChapterVo;
 import org.dromara.quiz.domain.vo.CourseVo;
 import org.dromara.quiz.domain.vo.WorkTypeVo;
 import org.dromara.quiz.service.IAppCourseService;
@@ -56,5 +57,13 @@ public class AppCourseController extends BaseController {
     @GetMapping("/{id}")
     public R<CourseVo> detail(@PathVariable Long id) {
         return R.ok(appCourseService.courseDetail(id, AppUserContext.getUserIdOrNull()));
+    }
+
+    /**
+     * 课程章节目录（未获授权仅试看课时下发播放地址）
+     */
+    @GetMapping("/{id}/chapters")
+    public R<List<CourseChapterVo>> chapters(@PathVariable Long id) {
+        return R.ok(appCourseService.chapters(id, AppUserContext.getUserIdOrNull()));
     }
 }

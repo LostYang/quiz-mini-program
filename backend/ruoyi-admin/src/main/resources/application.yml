@@ -112,7 +112,7 @@ security:
     - /warm-flow-ui/config
     - /snail-chat/**
     - /api/snail/chat/**
-    # 小程序端接口（第一切片占位：X-User-Id 直读，后续接入微信会话后纳入鉴权）
+    # 小程序端接口（学员会话 token 鉴权，见 quiz 模块 AppUserContext / POST /api/auth/login）
     - /api/**
 
 # MyBatisPlus配置
@@ -390,3 +390,13 @@ spring.ai.mcp:
             - -y
             - '@modelcontextprotocol/server-filesystem'
             - D:/data
+
+--- # 微信刷题小程序业务配置
+quiz:
+  wechat:
+    # 小程序 appId / appSecret（生产环境替换为真实值并置 mock-enabled: false）
+    appid: ''
+    secret: ''
+    # 联调模式：true 时不调用微信 code2session，openid 固定为 mock-openid-dev，
+    # 便于未配置真实小程序资质时打通登录/浏览/兑换闭环
+    mock-enabled: true

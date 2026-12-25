@@ -1,0 +1,51 @@
+// 学员登录态（模块级单例，跨页面共享）
+import { ref } from 'vue'
+import { apiLogin, apiLogout, wxLogin } from '@/api/auth'
+import { getToken, setToken, getUser, setUser, clearLogin } from '@/utils/auth'
+
+const token = ref(getToken())
+const user = ref(getUser())
+
+export function isLoggedIn() {
+  return !!token.value
+}
+
+/**
+ * 微信登录闭环：wx.login 获取 code -> POST /api/auth/login 换学员会话 -> 本地保存
+ */
+export async function loginByWechat() {
+  const code = await wxLogin()
+  const data = await apiLogin(code)
+  const profile = { userId: data.userId, nickname: data.nickname, avatar: data.avatar }
+  setToken(data.token)
+  setUser(profile)
+  token.value = data.token
+  user.value = profile
+  return data
+}
+
+/**
+ * 启动静默登录（App onLaunch 调用）：无 token 时尝试登录，失败不阻塞（游客可浏览）
+ */
+export async function silentLogin() {
+  if (token.value) return
+  try {
+    await loginByWechat()
+  } catch (e) {
+    // 忽略：后端未启动/无网络等场景按游客处理
+  }
+}
+
+/**
+ * 退出登录：销毁后端会话后清理本地登录态（后端失败也继续清理本地）
+ */
+export async function logout() {
+  try {
+    await apiLogout()
+  } catch (e) {
+    // 忽略：token 已过期等场景
+  }
+  clearLogin()
+  token.value = ''
+  user.value = null
+}

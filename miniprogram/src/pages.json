@@ -1,0 +1,57 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": { "navigationBarTitleText": "安全学堂" }
+    },
+    {
+      "path": "pages/course/list",
+      "style": { "navigationBarTitleText": "课程列表", "enablePullDownRefresh": true }
+    },
+    {
+      "path": "pages/course/detail",
+      "style": { "navigationBarTitleText": "课程详情" }
+    },
+    {
+      "path": "pages/course/video",
+      "style": {
+        "navigationBarTitleText": "课时学习",
+        "navigationBarBackgroundColor": "#101318",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/login/login",
+      "style": { "navigationBarTitleText": "登录" }
+    },
+    {
+      "path": "pages/redeem/redeem",
+      "style": { "navigationBarTitleText": "兑换中心" }
+    },
+    {
+      "path": "pages/my/my",
+      "style": { "navigationBarTitleText": "我的" }
+    },
+    {
+      "path": "pages/my/courses",
+      "style": { "navigationBarTitleText": "我的课程", "enablePullDownRefresh": true }
+    }
+  ],
+  "tabBar": {
+    "color": "#7a8290",
+    "selectedColor": "#2f6bff",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页" },
+      { "pagePath": "pages/redeem/redeem", "text": "兑换" },
+      { "pagePath": "pages/my/my", "text": "我的" }
+    ]
+  },
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "安全学堂",
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#f5f6f8"
+  }
+}

@@ -2,6 +2,7 @@ package org.dromara.quiz.service;
 
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.core.domain.PageResult;
+import org.dromara.quiz.domain.vo.CourseChapterVo;
 import org.dromara.quiz.domain.vo.CourseVo;
 import org.dromara.quiz.domain.vo.WorkTypeVo;
 
@@ -25,11 +26,18 @@ public interface IAppCourseService {
     PageResult<CourseVo> coursePage(Long workTypeId, String keyword, Long userId, PageQuery pageQuery);
 
     /**
-     * 课程详情（含当前学员授权状态）
+     * 课程详情（含当前学员授权状态与绑定题库数）
      *
      * @param userId 学员 id（可空，未登录 authorized=false，仅试看信息）
      */
     CourseVo courseDetail(Long courseId, Long userId);
+
+    /**
+     * 课程章节目录树（含试看标识；未获授权仅试看课时下发播放地址）
+     *
+     * @param userId 学员 id（可空，未登录仅试看课时可播放）
+     */
+    List<CourseChapterVo> chapters(Long courseId, Long userId);
 
     /**
      * 我的课程（已授权，ACTIVE）
