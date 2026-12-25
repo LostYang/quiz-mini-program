@@ -37,6 +37,11 @@ public class EnrollmentBo implements Serializable {
     private String source;
 
     /**
+     * 授权状态（列表查询条件）：ACTIVE 有效 / REVOKED 已回收 / EXPIRED 已过期
+     */
+    private String status;
+
+    /**
      * 回收原因（回收操作时必填）
      */
     @Size(max = 255, message = "回收原因不能超过255个字符")

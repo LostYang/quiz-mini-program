@@ -71,6 +71,11 @@ public class RedeemCodeBatchBo implements Serializable {
     private LocalDateTime validUntil;
 
     /**
+     * 批次状态（列表查询条件）：ENABLED 启用 / DISABLED 停用
+     */
+    private String status;
+
+    /**
      * 发放渠道备注
      */
     @Size(max = 64, message = "发放渠道不能超过64个字符")
