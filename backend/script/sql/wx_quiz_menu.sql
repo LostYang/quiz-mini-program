@@ -1,0 +1,71 @@
+-- ----------------------------------------------------------------------------
+-- 刷题小程序业务菜单（配套 wx_quiz.sql 业务表 + ruoyi-quiz 模块）
+-- 菜单 ID 号段：1761500000000000001 ~ 1761500000000000999，与基座（17614xxx）不冲突
+-- 说明：
+--   1. 管理端业务接口前缀 /quiz/**，权限码 quiz:*:*，与 ruoyi-quiz 模块 @SaCheckPermission 对齐；
+--   2. 第一切片（课程管理/兑换码批次/兑换码明细/课程授权）已实现后端接口与页面；
+--   3. 其余菜单为规划态：页面骨架已建（views/quiz/**），后端接口落地后即可使用；
+--   4. 超级管理员（user_id=1）默认拥有全部权限；普通角色需在「系统管理-角色管理」分配。
+--   5. 需在 sys_user 默认密码库执行：先 ry_vue.sql（基座）、wx_quiz.sql（业务表），再执行本文件。
+-- ----------------------------------------------------------------------------
+
+-- 一、顶级目录：刷题业务
+insert into sys_menu values(1761500000000000001, '刷题业务', 0, 2, 'quiz', null, '', 'N', 'Y', 'M', '0', '0', '', 'education', '', '', 103, 1, sysdate(), null, null, '刷题小程序业务管理');
+
+-- 二、数据看板
+insert into sys_menu values(1761500000000000011, '数据看板', 1761500000000000001, 1, 'dashboard', null, 'quiz/dashboard/index', 'N', 'Y', 'C', '0', '0', 'quiz:dashboard:view', 'chart', '', '', 103, 1, sysdate(), null, null, '业务数据看板（需求 7.1）');
+
+-- 三、目录与课程
+insert into sys_menu values(1761500000000000021, '目录与课程', 1761500000000000001, 2, 'catalog', null, '', 'N', 'Y', 'M', '0', '0', '', 'tree', '', '', 103, 1, sysdate(), null, null, '培训项目/工种/科目/课程/视频（需求 7.2-7.3）');
+-- 培训项目管理（规划）
+insert into sys_menu values(1761500000000000031, '培训项目管理', 1761500000000000021, 1, 'trainingProject', null, 'quiz/trainingProject/index', 'N', 'Y', 'C', '0', '0', 'quiz:trainingProject:list', 'education', '', '', 103, 1, sysdate(), null, null, '培训项目 CRUD（需求 7.2 FR-CC01）');
+-- 工种管理（规划）
+insert into sys_menu values(1761500000000000032, '工种管理', 1761500000000000021, 2, 'workType', null, 'quiz/workType/index', 'N', 'Y', 'C', '0', '0', 'quiz:workType:list', 'skill', '', '', 103, 1, sysdate(), null, null, '工种 CRUD（需求 7.2 FR-CC02）');
+-- 科目管理（规划）
+insert into sys_menu values(1761500000000000033, '科目管理', 1761500000000000021, 3, 'subject', null, 'quiz/subject/index', 'N', 'Y', 'C', '0', '0', 'quiz:subject:list', 'documentation', '', '', 103, 1, sysdate(), null, null, '科目 CRUD（需求 7.2 FR-CC03）');
+-- 课程管理（第一切片，已实现）
+insert into sys_menu values(1761500000000000034, '课程管理', 1761500000000000021, 4, 'course', null, 'quiz/course/index', 'N', 'Y', 'C', '0', '0', 'quiz:course:list', 'education', '', '', 103, 1, sysdate(), null, null, '课程 CRUD 与上下架（需求 7.2 FR-CC04~14）');
+insert into sys_menu values(1761500000000000035, '课程查询', 1761500000000000034, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:course:query', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000036, '课程新增', 1761500000000000034, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:course:add', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000037, '课程修改', 1761500000000000034, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:course:edit', '#', '', '', 103, 1, sysdate(), null, null, '含上架/下架');
+-- 视频课程管理（规划）
+insert into sys_menu values(1761500000000000038, '视频课程管理', 1761500000000000021, 5, 'video', null, 'quiz/video/index', 'N', 'Y', 'C', '0', '0', 'quiz:video:list', 'component', '', '', 103, 1, sysdate(), null, null, '视频上传/章节/试看（需求 7.3）');
+
+-- 四、题库与考试
+insert into sys_menu values(1761500000000000041, '题库与考试', 1761500000000000001, 3, 'exam', null, '', 'N', 'Y', 'M', '0', '0', '', 'documentation', '', '', 103, 1, sysdate(), null, null, '题库/题目/蓝图/考试记录（需求 7.4-7.6）');
+-- 题库管理（规划）
+insert into sys_menu values(1761500000000000051, '题库管理', 1761500000000000041, 1, 'questionBank', null, 'quiz/questionBank/index', 'N', 'Y', 'C', '0', '0', 'quiz:questionBank:list', 'list', '', '', 103, 1, sysdate(), null, null, '题库 CRUD（需求 7.4 FR-AQ01~02）');
+-- 题目管理（规划）
+insert into sys_menu values(1761500000000000052, '题目管理', 1761500000000000041, 2, 'question', null, 'quiz/question/index', 'N', 'Y', 'C', '0', '0', 'quiz:question:list', 'edit', '', '', 103, 1, sysdate(), null, null, '题目 CRUD（需求 7.4 FR-AQ03~11）');
+-- 题目导入导出（规划）
+insert into sys_menu values(1761500000000000053, '题目导入导出', 1761500000000000041, 3, 'questionImport', null, 'quiz/questionImport/index', 'N', 'Y', 'C', '0', '0', 'quiz:question:import', 'excel', '', '', 103, 1, sysdate(), null, null, 'Excel 批量导入导出（需求 7.5）');
+-- 考试蓝图（规划）
+insert into sys_menu values(1761500000000000054, '考试蓝图', 1761500000000000041, 4, 'examBlueprint', null, 'quiz/examBlueprint/index', 'N', 'Y', 'C', '0', '0', 'quiz:examBlueprint:list', 'form', '', '', 103, 1, sysdate(), null, null, '蓝图 CRUD 与组卷（需求 7.6 FR-AP01~06）');
+-- 考试记录（规划）
+insert into sys_menu values(1761500000000000055, '考试记录', 1761500000000000041, 5, 'examRecord', null, 'quiz/examRecord/index', 'N', 'Y', 'C', '0', '0', 'quiz:examRecord:list', 'log', '', '', 103, 1, sysdate(), null, null, '考试记录与成绩（需求 7.6 FR-AP07~10）');
+
+-- 五、学员与交易
+insert into sys_menu values(1761500000000000061, '学员与交易', 1761500000000000001, 4, 'student', null, '', 'N', 'Y', 'M', '0', '0', '', 'peoples', '', '', 103, 1, sysdate(), null, null, '学员/授权/订单/售后（需求 7.7-7.8）');
+-- 学员管理（规划）
+insert into sys_menu values(1761500000000000071, '学员管理', 1761500000000000061, 1, 'student', null, 'quiz/student/index', 'N', 'Y', 'C', '0', '0', 'quiz:student:list', 'peoples', '', '', 103, 1, sysdate(), null, null, '学员列表与详情（需求 7.7 FR-AU01~09）');
+-- 课程授权（第一切片，已实现）
+insert into sys_menu values(1761500000000000072, '课程授权', 1761500000000000061, 2, 'enrollment', null, 'quiz/enrollment/index', 'N', 'Y', 'C', '0', '0', 'quiz:enrollment:list', 'guide', '', '', 103, 1, sysdate(), null, null, '授权查询/手动开通/回收（需求 7.10）');
+insert into sys_menu values(1761500000000000073, '手动开通', 1761500000000000072, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:enrollment:add', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000074, '回收授权', 1761500000000000072, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:enrollment:revoke', '#', '', '', 103, 1, sysdate(), null, null, '仅限违规/错误开通/转班，不退款');
+-- 订单管理（规划）
+insert into sys_menu values(1761500000000000075, '订单管理', 1761500000000000061, 3, 'order', null, 'quiz/order/index', 'N', 'Y', 'C', '0', '0', 'quiz:order:list', 'shopping', '', '', 103, 1, sysdate(), null, null, '订单列表与详情（需求 7.8 FR-AO01~11，无退款入口）');
+-- 售后工单（规划）
+insert into sys_menu values(1761500000000000076, '售后工单', 1761500000000000061, 4, 'afterSales', null, 'quiz/afterSales/index', 'N', 'Y', 'C', '0', '0', 'quiz:afterSales:list', 'message', '', '', 103, 1, sysdate(), null, null, '售后工单处理（需求 7.8 FR-AO04~05，不退款）');
+
+-- 六、兑换码
+insert into sys_menu values(1761500000000000081, '兑换码', 1761500000000000001, 5, 'redeem', null, '', 'N', 'Y', 'M', '0', '0', '', 'money', '', '', 103, 1, sysdate(), null, null, '兑换码批次与明细（需求 7.9）');
+-- 兑换码批次（第一切片，已实现）
+insert into sys_menu values(1761500000000000091, '兑换码批次', 1761500000000000081, 1, 'batch', null, 'quiz/redeem/batch/index', 'N', 'Y', 'C', '0', '0', 'quiz:redeem:list', 'money', '', '', 103, 1, sysdate(), null, null, '批次创建/进度/停用（需求 7.9 FR-ARC01~02）');
+insert into sys_menu values(1761500000000000092, '批次查询', 1761500000000000091, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:redeem:query', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000093, '批次创建', 1761500000000000091, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:redeem:add', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000094, '批次停用', 1761500000000000091, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:redeem:disable', '#', '', '', 103, 1, sysdate(), null, null, '含单码作废');
+-- 兑换码明细（第一切片，已实现）
+insert into sys_menu values(1761500000000000095, '兑换码明细', 1761500000000000081, 2, 'code', null, 'quiz/redeem/code/index', 'N', 'Y', 'C', '0', '0', 'quiz:redeem:list', 'list', '', '', 103, 1, sysdate(), null, null, '码明细/状态/核销记录（需求 7.9 FR-ARC03）');
+
+-- 七、运营内容
+insert into sys_menu values(1761500000000000101, '运营内容', 1761500000000000001, 6, 'operation', null, 'quiz/operation/index', 'N', 'Y', 'C', '0', '0', 'quiz:operation:list', 'star', '', '', 103, 1, sysdate(), null, null, 'Banner/公告/推荐位/客服/协议（需求 7.12）');
