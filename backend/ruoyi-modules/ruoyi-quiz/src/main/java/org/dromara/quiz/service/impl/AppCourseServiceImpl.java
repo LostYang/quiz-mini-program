@@ -20,6 +20,7 @@ import org.dromara.quiz.domain.vo.AppCourseVideoVo;
 import org.dromara.quiz.domain.vo.CourseChapterVo;
 import org.dromara.quiz.domain.vo.CourseVo;
 import org.dromara.quiz.domain.vo.WorkTypeVo;
+import org.dromara.quiz.enums.EnrollmentSource;
 import org.dromara.quiz.enums.EnrollmentStatus;
 import org.dromara.quiz.mapper.CourseBankMapper;
 import org.dromara.quiz.mapper.CourseEnrollmentMapper;
@@ -29,6 +30,7 @@ import org.dromara.quiz.mapper.CourseVideoMapper;
 import org.dromara.quiz.mapper.TrainingProjectMapper;
 import org.dromara.quiz.mapper.WorkTypeMapper;
 import org.dromara.quiz.service.IAppCourseService;
+import org.dromara.quiz.service.IEnrollmentService;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
@@ -51,6 +53,7 @@ public class AppCourseServiceImpl implements IAppCourseService {
     private final CourseBankMapper courseBankMapper;
     private final CourseVideoChapterMapper chapterMapper;
     private final CourseVideoMapper videoMapper;
+    private final IEnrollmentService enrollmentService;
 
     @Override
     public List<WorkTypeVo> workTypes() {
@@ -91,6 +94,11 @@ public class AppCourseServiceImpl implements IAppCourseService {
             throw new ServiceException("课程不存在或已下架");
         }
         CourseVo vo = MapstructUtils.convert(course, CourseVo.class);
+        // 免费课登录即开通（FR-I03 一键开通）：进入详情自动授予长期授权
+        if (userId != null && "FREE".equals(course.getChargeType())
+            && !enrollmentService.isActive(userId, courseId)) {
+            enrollmentService.grant(userId, courseId, EnrollmentSource.FREE.getCode(), null, null);
+        }
         fillAuthorized(List.of(vo), userId);
         vo.setBankCount(Math.toIntExact(courseBankMapper.selectCount(
             Wrappers.lambdaQuery(CourseBank.class).eq(CourseBank::getCourseId, courseId))));
