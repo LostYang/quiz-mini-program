@@ -91,7 +91,7 @@ public class RedeemServiceImpl implements IRedeemService {
         // 2. 批量生成码（明文一次性返回）
         List<RedeemCodePlainVo> plains = new ArrayList<>(bo.getTotalCount());
         for (int i = 0; i < bo.getTotalCount(); i++) {
-            String plain = bo.getPrefix() + RedeemCodeUtils.generate();
+            String plain = StrUtil.nullToEmpty(bo.getPrefix()) + RedeemCodeUtils.generate();
             RedeemCode code = new RedeemCode();
             code.setBatchId(batch.getId());
             code.setCodeHash(RedeemCodeUtils.hash(plain));
