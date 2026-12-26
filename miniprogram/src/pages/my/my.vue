@@ -26,8 +26,9 @@ function goCourses() {
   uni.navigateTo({ url: '/pages/my/courses' })
 }
 
+// 兑换页为普通页面（已移出 tabBar），使用 navigateTo
 function goRedeem() {
-  uni.switchTab({ url: '/pages/redeem/redeem' })
+  uni.navigateTo({ url: '/pages/redeem/redeem' })
 }
 
 function handleLogout() {

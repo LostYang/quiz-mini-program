@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import CourseCard from '@/components/CourseCard.vue'
 import { apiWorkTypes, apiCourseList } from '@/api/course'
+import { courseFilter } from '@/store/courseFilter'
 
 const keyword = ref('')
 // 工种按培训项目分组 [{name, items}]
@@ -49,12 +50,15 @@ async function loadCourses() {
 }
 
 function goSearch() {
+  // 课程页是 Tab 页无法 URL 传参，经 store 中转
   const kw = keyword.value.trim()
-  uni.navigateTo({ url: '/pages/course/list' + (kw ? '?keyword=' + encodeURIComponent(kw) : '') })
+  courseFilter.value = kw ? { keyword: kw } : null
+  uni.switchTab({ url: '/pages/course/list' })
 }
 
 function goWorkType(wt) {
-  uni.navigateTo({ url: `/pages/course/list?workTypeId=${wt.id}&name=${encodeURIComponent(wt.name)}` })
+  courseFilter.value = { workTypeId: wt.id, name: wt.name }
+  uni.switchTab({ url: '/pages/course/list' })
 }
 
 function goDetail(course) {
@@ -62,7 +66,8 @@ function goDetail(course) {
 }
 
 function goAll() {
-  uni.navigateTo({ url: '/pages/course/list' })
+  courseFilter.value = null
+  uni.switchTab({ url: '/pages/course/list' })
 }
 </script>
 

@@ -6,6 +6,9 @@ import { getToken, setToken, getUser, setUser, clearLogin } from '@/utils/auth'
 const token = ref(getToken())
 const user = ref(getUser())
 
+// 导出响应式用户信息（「我的」页头像昵称展示用）
+export { user }
+
 export function isLoggedIn() {
   return !!token.value
 }

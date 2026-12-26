@@ -6,7 +6,7 @@
     },
     {
       "path": "pages/course/list",
-      "style": { "navigationBarTitleText": "课程列表", "enablePullDownRefresh": true }
+      "style": { "navigationBarTitleText": "课程", "enablePullDownRefresh": true }
     },
     {
       "path": "pages/course/detail",
@@ -19,6 +19,22 @@
         "navigationBarBackgroundColor": "#101318",
         "navigationBarTextStyle": "white"
       }
+    },
+    {
+      "path": "pages/quiz/practice",
+      "style": { "navigationBarTitleText": "练习" }
+    },
+    {
+      "path": "pages/quiz/exam",
+      "style": { "navigationBarTitleText": "模拟考试", "disableScroll": false }
+    },
+    {
+      "path": "pages/quiz/report",
+      "style": { "navigationBarTitleText": "成绩报告" }
+    },
+    {
+      "path": "pages/wrong-book/index",
+      "style": { "navigationBarTitleText": "错题本", "enablePullDownRefresh": true }
     },
     {
       "path": "pages/login/login",
@@ -44,7 +60,8 @@
     "borderStyle": "black",
     "list": [
       { "pagePath": "pages/index/index", "text": "首页" },
-      { "pagePath": "pages/redeem/redeem", "text": "兑换" },
+      { "pagePath": "pages/course/list", "text": "课程" },
+      { "pagePath": "pages/wrong-book/index", "text": "错题本" },
       { "pagePath": "pages/my/my", "text": "我的" }
     ]
   },

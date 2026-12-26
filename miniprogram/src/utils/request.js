@@ -1,7 +1,14 @@
 // 统一请求封装：baseURL、学员 token 头、业务码与 401 处理
 import { getToken, clearLogin } from './auth'
 
+// #ifdef H5
+// H5 端走同源相对路径（开发经 vite.config.js 的 /api 代理转发到后端，部署时与后端同源放置）
+const BASE_URL = ''
+// #endif
+// #ifndef H5
+// 小程序端直连后端（开发者工具调试需勾选「不校验合法域名」）
 const BASE_URL = import.meta.env.VITE_BASE_URL || 'http://127.0.0.1:8080'
+// #endif
 
 /**
  * 发起请求

@@ -2,7 +2,7 @@
   "name": "quiz-miniprogram",
   "version": "1.0.0",
   "private": true,
-  "description": "微信刷题小程序 uni-app 端（微信登录/课程浏览/兑换码核销闭环）。@dcloudio 依赖统一使用 latest 以保证同批次版本对齐，需锁定版本时以 uni-app 官方 vite 模板版本为准。",
+  "description": "微信刷题小程序 uni-app 端（微信登录/课程浏览/兑换码核销/做题闭环）。@dcloudio 依赖统一锁定 vue3 tag 同批次版本 3.0.0-alpha-5040120261221001（latest tag 指向 Vue2 的 2.x 批次，Vue3 项目不可用），vite/vue 与该批次的 compiler 要求精确对齐（vite 5.2.8、vue 3.4.21），升级需整体换批次。",
   "scripts": {
     "dev:mp-weixin": "uni -p mp-weixin",
     "build:mp-weixin": "uni build -p mp-weixin",
@@ -10,17 +10,17 @@
     "build:h5": "uni build"
   },
   "dependencies": {
-    "@dcloudio/uni-app": "latest",
-    "@dcloudio/uni-components": "latest",
-    "@dcloudio/uni-h5": "latest",
-    "vue": "^3.4.21"
+    "@dcloudio/uni-app": "3.0.0-alpha-5040120261221001",
+    "@dcloudio/uni-components": "3.0.0-alpha-5040120261221001",
+    "@dcloudio/uni-h5": "3.0.0-alpha-5040120261221001",
+    "vue": "3.4.21"
   },
   "devDependencies": {
     "@dcloudio/types": "^3.4.8",
-    "@dcloudio/uni-cli-shared": "latest",
-    "@dcloudio/uni-mp-weixin": "latest",
-    "@dcloudio/vite-plugin-uni": "latest",
+    "@dcloudio/uni-cli-shared": "3.0.0-alpha-5040120261221001",
+    "@dcloudio/uni-mp-weixin": "3.0.0-alpha-5040120261221001",
+    "@dcloudio/vite-plugin-uni": "3.0.0-alpha-5040120261221001",
     "sass": "^1.75.0",
-    "vite": "^5.2.8"
+    "vite": "5.2.8"
   }
 }

@@ -6,6 +6,11 @@ import { post } from '@/utils/request'
  * @returns {Promise<string>} code
  */
 export function wxLogin() {
+  // #ifdef H5
+  // H5 本地联调：浏览器无 wx.login，后端 mock 登录接受任意 code（固定 openid），返回联调 code
+  return Promise.resolve('h5-dev-login-code')
+  // #endif
+  // #ifndef H5
   return new Promise((resolve, reject) => {
     uni.login({
       provider: 'weixin',
@@ -19,6 +24,7 @@ export function wxLogin() {
       fail: (err) => reject(new Error(err.errMsg || '微信登录失败'))
     })
   })
+  // #endif
 }
 
 /**

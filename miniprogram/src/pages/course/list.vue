@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { onLoad, onShow, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import CourseCard from '@/components/CourseCard.vue'
 import { apiWorkTypes, apiCourseList } from '@/api/course'
+import { courseFilter } from '@/store/courseFilter'
 
 const PAGE_SIZE = 10
 
@@ -16,26 +17,23 @@ const total = ref(0)
 const pageNum = ref(1)
 const loading = ref(false)
 
-onLoad((query) => {
-  if (query.workTypeId) {
-    selectedId.value = Number(query.workTypeId)
-  }
-  if (query.keyword) {
-    keyword.value = decodeURIComponent(query.keyword)
-  }
-  if (query.name) {
-    uni.setNavigationBarTitle({ title: decodeURIComponent(query.name) })
-  }
+onLoad(() => {
   loadWorkTypes()
-  reload()
 })
 
-// 从详情/登录页返回后刷新（authorized 已购标识依赖登录态）
-let firstShow = true
+// Tab 页无法 URL 传参：首页搜索/工种导航先写 store 再 switchTab 过来，此处消费后清空；
+// 非首次 onShow（从详情/登录页返回）刷新列表（authorized 依赖登录态）
 onShow(() => {
-  if (firstShow) {
-    firstShow = false
-    return
+  const filter = courseFilter.value
+  if (filter) {
+    courseFilter.value = null
+    selectedId.value = filter.workTypeId != null ? filter.workTypeId : null
+    keyword.value = filter.keyword || ''
+    if (filter.name) {
+      uni.setNavigationBarTitle({ title: filter.name })
+    } else {
+      uni.setNavigationBarTitle({ title: '课程' })
+    }
   }
   reload()
 })

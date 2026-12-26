@@ -1,8 +1,13 @@
 <script setup>
-// 课程详情：课程信息 + 章节目录（试看标识/播放控制）+ 兑换入口
+// 课程学习页：三 Tab（视频/题库/考试）——视频=章节目录、题库=练习入口、考试=蓝图开考
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { apiCourseDetail, apiCourseChapters } from '@/api/course'
+import {
+  apiPracticeChapters,
+  apiPracticeLast,
+  apiExamBlueprints
+} from '@/api/quiz'
 import { isLoggedIn } from '@/store/user'
 import { fenToYuan, formatDuration } from '@/utils/format'
 
@@ -12,8 +17,19 @@ const chapters = ref([])
 const loading = ref(true)
 const logged = ref(false)
 
+// 学习页 Tab：video 视频 / bank 题库 / exam 考试（懒加载）
+const activeTab = ref('video')
+const bankLoaded = ref(false)
+const examLoaded = ref(false)
+
+// 题库 Tab 数据
+const lastSession = ref(null)
+const bankChapters = ref([])
+// 考试 Tab 数据
+const blueprints = ref([])
+
 onLoad((query) => {
-  courseId.value = Number(query.id)
+  courseId.value = query.id
   loadAll()
 })
 
@@ -39,10 +55,50 @@ async function loadAll() {
     ])
     course.value = detail
     chapters.value = chapterList || []
+    // 已登录则刷新做题 Tab 数据（授权状态可能变化）
+    if (logged.value) {
+      bankLoaded.value = false
+      examLoaded.value = false
+      if (activeTab.value !== 'video') switchTab(activeTab.value)
+    }
   } catch (e) {
     // 失败已在请求层 toast（课程不存在/已下架等）
   } finally {
     loading.value = false
+  }
+}
+
+function switchTab(t) {
+  activeTab.value = t
+  if (t === 'bank' && !bankLoaded.value && logged.value) {
+    bankLoaded.value = true
+    loadBank()
+  }
+  if (t === 'exam' && !examLoaded.value && logged.value) {
+    examLoaded.value = true
+    loadExams()
+  }
+}
+
+async function loadBank() {
+  try {
+    const [last, chs] = await Promise.all([
+      apiPracticeLast(courseId.value),
+      apiPracticeChapters(courseId.value)
+    ])
+    lastSession.value = last
+    bankChapters.value = chs || []
+  } catch (e) {
+    lastSession.value = null
+    bankChapters.value = []
+  }
+}
+
+async function loadExams() {
+  try {
+    blueprints.value = (await apiExamBlueprints(courseId.value)) || []
+  } catch (e) {
+    blueprints.value = []
   }
 }
 
@@ -72,6 +128,11 @@ const videoCount = computed(() => {
   if (c && c.videoCount > 0) return c.videoCount
   return chapters.value.reduce((sum, ch) => sum + ((ch.videos || []).length), 0)
 })
+
+// 题库总题数（章节统计兜底）
+const questionTotal = computed(() =>
+  bankChapters.value.reduce((sum, ch) => sum + (ch.questionCount || 0), 0)
+)
 
 function tapVideo(video) {
   if (video.playable && video.playUrl) {
@@ -107,13 +168,59 @@ function startStudy() {
   uni.showToast({ title: '暂无可播放课时', icon: 'none' })
 }
 
-// 未开通：引导兑换（tab 页需 switchTab）
+// ---- 做题入口 ----
+
+// 继续上次练习（断点续答）
+function continuePractice() {
+  uni.navigateTo({
+    url: `/pages/quiz/practice?sessionId=${lastSession.value.id}&courseId=${courseId.value}&title=继续练习`
+  })
+}
+
+// 开始练习（mode：SEQUENCE 顺序 / RANDOM 随机）
+function goPractice(mode, chapter) {
+  uni.navigateTo({
+    url:
+      `/pages/quiz/practice?courseId=${courseId.value}&mode=${mode}` +
+      (chapter ? `&chapterId=${chapter.id}&title=${encodeURIComponent('章节·' + chapter.name)}` : '')
+  })
+}
+
+// 开始考试
+function goExam(bp) {
+  uni.navigateTo({
+    url: `/pages/quiz/exam?blueprintId=${bp.id}&courseId=${courseId.value}&title=${encodeURIComponent(bp.name || '模拟考试')}`
+  })
+}
+
+function ensureLogin(then) {
+  if (!logged.value) {
+    uni.showToast({ title: '请先登录', icon: 'none' })
+    setTimeout(() => uni.navigateTo({ url: '/pages/login/login' }), 500)
+    return
+  }
+  then && then()
+}
+
+// 未开通：引导兑换（兑换页为普通页，navigateTo）
 function goRedeem() {
   if (!logged.value) {
     uni.navigateTo({ url: '/pages/login/login' })
     return
   }
-  uni.switchTab({ url: '/pages/redeem/redeem' })
+  uni.navigateTo({ url: '/pages/redeem/redeem' })
+}
+
+const MODE_DESC = {
+  SEQUENCE: '按顺序逐题练习，即时判分',
+  RANDOM: '随机抽题，即时判分'
+}
+
+const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
+
+// 规则标签：判断×4 题、每题 10 分
+function ruleLabel(r) {
+  return `${TYPE_NAMES[r.type] || r.type}×${r.questionCount}题 · ${r.scorePerQuestion}分/题`
 }
 </script>
 
@@ -145,31 +252,130 @@ function goRedeem() {
         </view>
       </view>
 
-      <!-- 课程简介 -->
-      <view v-if="course.summary" class="block">
-        <view class="block-title">课程简介</view>
-        <rich-text class="summary" :nodes="course.summary" />
+      <!-- 学习页 Tab -->
+      <view class="tabs">
+        <view class="tab" :class="{ active: activeTab === 'video' }" @tap="switchTab('video')">视频</view>
+        <view class="tab" :class="{ active: activeTab === 'bank' }" @tap="switchTab('bank')">题库</view>
+        <view class="tab" :class="{ active: activeTab === 'exam' }" @tap="switchTab('exam')">考试</view>
       </view>
 
-      <!-- 章节目录 -->
-      <view class="block">
-        <view class="block-title">章节目录</view>
-        <view v-for="(ch, ci) in chapters" :key="ch.id" class="chapter">
-          <view class="chapter-name">{{ ci + 1 }}. {{ ch.name }}</view>
-          <view
-            v-for="(v, vi) in ch.videos || []"
-            :key="v.id"
-            class="video-row"
-            @tap="tapVideo(v)"
-          >
-            <view class="video-index">{{ ci + 1 }}-{{ vi + 1 }}</view>
-            <view class="video-title">{{ v.title }}</view>
-            <view v-if="v.freeTrial === 1 && !authorized" class="video-tag">试看</view>
-            <view class="video-duration">{{ Math.max(1, Math.round((v.duration || 0) / 60)) }}分钟</view>
-            <view class="video-state" :class="{ lock: !v.playable }">{{ v.playable ? '▶' : '🔒' }}</view>
-          </view>
+      <!-- 视频 Tab：章节目录 -->
+      <view v-if="activeTab === 'video'">
+        <view v-if="course.summary" class="block">
+          <view class="block-title">课程简介</view>
+          <rich-text class="summary" :nodes="course.summary" />
         </view>
-        <view v-if="!chapters.length" class="empty">课程章节整理中</view>
+
+        <view class="block">
+          <view class="block-title">章节目录</view>
+          <view v-for="(ch, ci) in chapters" :key="ch.id" class="chapter">
+            <view class="chapter-name">{{ ci + 1 }}. {{ ch.name }}</view>
+            <view
+              v-for="(v, vi) in ch.videos || []"
+              :key="v.id"
+              class="video-row"
+              @tap="tapVideo(v)"
+            >
+              <view class="video-index">{{ ci + 1 }}-{{ vi + 1 }}</view>
+              <view class="video-title">{{ v.title }}</view>
+              <view v-if="v.freeTrial === 1 && !authorized" class="video-tag">试看</view>
+              <view class="video-duration">{{ Math.max(1, Math.round((v.duration || 0) / 60)) }}分钟</view>
+              <view class="video-state" :class="{ lock: !v.playable }">{{ v.playable ? '▶' : '🔒' }}</view>
+            </view>
+          </view>
+          <view v-if="!chapters.length" class="empty">课程章节整理中</view>
+        </view>
+      </view>
+
+      <!-- 题库 Tab：继续练习 + 练习模式 + 章节练习 -->
+      <view v-if="activeTab === 'bank'">
+        <view v-if="!logged" class="block login-tip" @tap="goRedeem">
+          <view class="tip-title">登录后开始刷题</view>
+          <view class="tip-desc">练习即时判分，答错自动收录错题本</view>
+        </view>
+
+        <template v-else>
+          <!-- 继续上次练习 -->
+          <view v-if="lastSession" class="block resume" @tap="continuePractice">
+            <view class="resume-info">
+              <view class="resume-title">继续上次练习</view>
+              <view class="resume-desc">
+                已答 {{ lastSession.answeredCount }}/{{ lastSession.total }} 题，接着练
+              </view>
+            </view>
+            <view class="resume-go">继续 ›</view>
+          </view>
+
+          <!-- 练习模式 -->
+          <view class="block">
+            <view class="block-title">练习刷题</view>
+            <view class="mode-card" @tap="goPractice('SEQUENCE')">
+              <view class="mode-icon">📋</view>
+              <view class="mode-info">
+                <view class="mode-name">顺序练习</view>
+                <view class="mode-desc">{{ MODE_DESC.SEQUENCE }}</view>
+              </view>
+              <view class="mode-count" v-if="questionTotal">{{ questionTotal }} 题</view>
+              <view class="mode-go">›</view>
+            </view>
+            <view class="mode-card" @tap="goPractice('RANDOM')">
+              <view class="mode-icon">🎲</view>
+              <view class="mode-info">
+                <view class="mode-name">随机练习</view>
+                <view class="mode-desc">{{ MODE_DESC.RANDOM }}</view>
+              </view>
+              <view class="mode-go">›</view>
+            </view>
+          </view>
+
+          <!-- 章节练习 -->
+          <view class="block">
+            <view class="block-title">章节练习</view>
+            <view
+              v-for="ch in bankChapters"
+              :key="ch.id"
+              class="chapter-row"
+              @tap="goPractice('CHAPTER', ch)"
+            >
+              <view class="chapter-row-name">{{ ch.name }}</view>
+              <view class="chapter-row-count">{{ ch.questionCount }} 题 ›</view>
+            </view>
+            <view v-if="!bankChapters.length" class="empty">题库整理中</view>
+          </view>
+        </template>
+      </view>
+
+      <!-- 考试 Tab：蓝图列表 -->
+      <view v-if="activeTab === 'exam'">
+        <view v-if="!logged" class="block login-tip" @tap="goRedeem">
+          <view class="tip-title">登录后参加考试</view>
+          <view class="tip-desc">随机组卷限时作答，交卷即刻出分</view>
+        </view>
+
+        <template v-else>
+          <view v-for="bp in blueprints" :key="bp.id" class="block exam-card">
+            <view class="exam-name">{{ bp.name }}</view>
+            <view class="exam-meta">
+              <view class="exam-cell">⏱ {{ bp.durationMinutes }} 分钟</view>
+              <view class="exam-cell">满分 {{ bp.totalScore }}</view>
+              <view class="exam-cell">{{ bp.passScore }} 分及格</view>
+            </view>
+            <view class="exam-rules">
+              <view v-for="(r, i) in bp.rules" :key="i" class="rule-tag">
+                {{ ruleLabel(r) }}
+              </view>
+            </view>
+            <view v-if="bp.attemptCount" class="exam-history">
+              已考 {{ bp.attemptCount }} 次 · 最好 {{ bp.bestScore }} 分 · 最近 {{ bp.lastScore }} 分
+            </view>
+            <view class="exam-go" @tap="goExam(bp)">
+              {{ bp.attemptCount ? '再考一次' : '开始考试' }}
+            </view>
+          </view>
+          <view v-if="!blueprints.length" class="block">
+            <view class="empty">该课程暂未开放考试</view>
+          </view>
+        </template>
       </view>
 
       <!-- 底部操作条 -->
@@ -284,11 +490,52 @@ function goRedeem() {
   font-size: 24rpx;
 }
 
-.block {
+/* 学习页 Tab 栏 */
+.tabs {
+  display: flex;
   margin-top: 24rpx;
   background: #ffffff;
-  border-radius: 20rpx;
+  border-radius: 20rpx 20rpx 0 0;
+  padding: 8rpx 8rpx 0;
+}
+
+.tab {
+  flex: 1;
+  text-align: center;
+  font-size: 30rpx;
+  color: #7a8290;
+  padding: 22rpx 0;
+  position: relative;
+}
+
+.tab.active {
+  color: #2f6bff;
+  font-weight: 700;
+}
+
+.tab.active::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  width: 48rpx;
+  height: 6rpx;
+  border-radius: 6rpx;
+  background: #2f6bff;
+}
+
+.block {
+  background: #ffffff;
   padding: 32rpx 24rpx;
+}
+
+.block + .block {
+  margin-top: 20rpx;
+}
+
+.block:last-child {
+  border-radius: 0 0 20rpx 20rpx;
 }
 
 .block-title {
@@ -371,6 +618,180 @@ function goRedeem() {
   color: #a0a6b0;
   font-size: 26rpx;
   padding: 40rpx 0;
+}
+
+/* 登录引导块 */
+.login-tip {
+  border-radius: 20rpx;
+}
+
+.tip-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #2f6bff;
+}
+
+.tip-desc {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: #7a8290;
+}
+
+/* 继续练习卡 */
+.resume {
+  border-radius: 20rpx 20rpx 0 0;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(90deg, #e8efff, #ffffff);
+}
+
+.resume-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #26282c;
+}
+
+.resume-desc {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #2f6bff;
+}
+
+.resume-go {
+  margin-left: auto;
+  color: #2f6bff;
+  font-size: 28rpx;
+  font-weight: 700;
+}
+
+/* 练习模式卡 */
+.mode-card {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid #f2f3f6;
+}
+
+.mode-card:last-child {
+  border-bottom: none;
+}
+
+.mode-icon {
+  font-size: 44rpx;
+  margin-right: 20rpx;
+}
+
+.mode-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.mode-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #26282c;
+}
+
+.mode-desc {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #a0a6b0;
+}
+
+.mode-count {
+  color: #7a8290;
+  font-size: 24rpx;
+  margin-right: 12rpx;
+}
+
+.mode-go {
+  color: #c3c8d1;
+  font-size: 32rpx;
+}
+
+/* 章节练习行 */
+.chapter-row {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid #f2f3f6;
+}
+
+.chapter-row:last-child {
+  border-bottom: none;
+}
+
+.chapter-row-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 26rpx;
+  color: #3d4148;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chapter-row-count {
+  color: #a0a6b0;
+  font-size: 24rpx;
+}
+
+/* 考试蓝图卡 */
+.exam-card {
+  border-radius: 0 0 20rpx 20rpx;
+}
+
+.exam-card:first-of-type {
+  border-radius: 20rpx 20rpx 0 0;
+}
+
+.exam-name {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #26282c;
+}
+
+.exam-meta {
+  display: flex;
+  gap: 24rpx;
+  margin-top: 16rpx;
+}
+
+.exam-cell {
+  color: #7a8290;
+  font-size: 24rpx;
+}
+
+.exam-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 16rpx;
+}
+
+.rule-tag {
+  color: #2f6bff;
+  background: #e8efff;
+  font-size: 22rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+}
+
+.exam-history {
+  margin-top: 16rpx;
+  color: #a0a6b0;
+  font-size: 22rpx;
+}
+
+.exam-go {
+  margin-top: 24rpx;
+  text-align: center;
+  background: #2f6bff;
+  color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 600;
+  border-radius: 999rpx;
+  padding: 20rpx 0;
 }
 
 .footer {

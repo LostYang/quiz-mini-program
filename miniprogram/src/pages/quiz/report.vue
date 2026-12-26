@@ -1,0 +1,370 @@
+<script setup>
+// 考试成绩报告：得分/及格结论/统计 + 逐题解析（我的答案/正确答案/解析）
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { apiExamReport } from '@/api/quiz'
+
+const attemptId = ref(null)
+const auto = ref(0)
+const report = ref(null)
+const loading = ref(true)
+
+onLoad((query) => {
+  attemptId.value = query.attemptId
+  auto.value = query.auto === '1'
+  load()
+})
+
+async function load() {
+  loading.value = true
+  try {
+    const vo = await apiExamReport(attemptId.value)
+    vo.questions = (vo.questions || []).map((q) => ({
+      ...q,
+      options: (q.options || []).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0))
+    }))
+    report.value = vo
+  } finally {
+    loading.value = false
+  }
+}
+
+function answerText(list) {
+  if (!list || !list.length) return '未作答'
+  return list.join('')
+}
+
+// 选项状态：正确答案绿、我的错选红
+function optionClass(opt, q) {
+  const mine = q.userAnswer || []
+  const correct = q.correctAnswer || []
+  return {
+    right: correct.indexOf(opt.key) >= 0,
+    wrong: mine.indexOf(opt.key) >= 0 && correct.indexOf(opt.key) < 0
+  }
+}
+
+function backToCourse() {
+  // redirect 链条：报告页 ← 考试页(redirect)，返回即离开做题流程
+  uni.navigateBack()
+}
+
+const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
+</script>
+
+<template>
+  <view class="page">
+    <view v-if="loading" class="loading">报告生成中…</view>
+
+    <template v-if="report">
+      <!-- 成绩卡 -->
+      <view class="score-card" :class="{ pass: report.passed, fail: !report.passed }">
+        <view class="score-num">
+          {{ report.score }}<text class="score-total">/ {{ report.totalScore }}</text>
+        </view>
+        <view class="score-verdict">{{ report.passed ? '恭喜通过考试' : '未达及格线' }}</view>
+        <view class="score-pass-line">及格线 {{ report.passScore }} 分</view>
+        <view v-if="auto" class="auto-tag">已到时自动交卷</view>
+        <view class="score-stats">
+          <view class="stat">
+            <view class="stat-num">{{ report.questionCount }}</view>
+            <view class="stat-label">总题数</view>
+          </view>
+          <view class="stat">
+            <view class="stat-num ok">{{ report.correctCount }}</view>
+            <view class="stat-label">答对</view>
+          </view>
+          <view class="stat">
+            <view class="stat-num err">{{ report.wrongCount }}</view>
+            <view class="stat-label">答错/未答</view>
+          </view>
+          <view class="stat">
+            <view class="stat-num">{{ report.accuracy }}%</view>
+            <view class="stat-label">正确率</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 逐题解析 -->
+      <view class="block">
+        <view class="block-title">逐题解析</view>
+        <view v-for="(q, i) in report.questions" :key="q.questionId" class="rq">
+          <view class="rq-head">
+            <view class="rq-idx" :class="{ ok: q.correct, bad: !q.correct }">
+              {{ q.correct ? '✓' : '✗' }}
+            </view>
+            <view class="rq-type">{{ TYPE_NAMES[q.type] || '题目' }}</view>
+            <view class="rq-score">{{ q.score }}/{{ q.fullScore }} 分</view>
+          </view>
+          <view class="rq-stem">{{ i + 1 }}. {{ q.stem }}</view>
+
+          <view
+            v-for="opt in q.options"
+            :key="opt.key"
+            class="rq-option"
+            :class="optionClass(opt, q)"
+          >
+            <text class="rq-opt-key">{{ opt.key }}</text>
+            <text class="rq-opt-content">{{ opt.content }}</text>
+          </view>
+
+          <view class="rq-answer">
+            <text class="mine" :class="{ ok: q.correct, bad: !q.correct }">
+              我的答案：{{ answerText(q.userAnswer) }}
+            </text>
+            <text v-if="!q.correct" class="right">
+              正确答案：{{ answerText(q.correctAnswer) }}
+            </text>
+          </view>
+          <view v-if="q.analysis" class="rq-analysis">解析：{{ q.analysis }}</view>
+        </view>
+      </view>
+
+      <view class="footer-btn" @tap="backToCourse">返回课程</view>
+    </template>
+  </view>
+</template>
+
+<style scoped>
+.page {
+  padding: 24rpx 24rpx 60rpx;
+}
+
+.loading {
+  text-align: center;
+  color: #7a8290;
+  padding: 200rpx 0;
+}
+
+.score-card {
+  background: #ffffff;
+  border-radius: 24rpx;
+  padding: 50rpx 32rpx;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.score-card.fail {
+  background: linear-gradient(180deg, #fff5f3, #ffffff 70%);
+}
+
+.score-card.pass {
+  background: linear-gradient(180deg, #effcf5, #ffffff 70%);
+}
+
+.score-num {
+  font-size: 100rpx;
+  font-weight: 800;
+  color: #26282c;
+}
+
+.score-card.pass .score-num {
+  color: #17b26a;
+}
+
+.score-card.fail .score-num {
+  color: #ff5b2e;
+}
+
+.score-total {
+  font-size: 36rpx;
+  color: #a0a6b0;
+  font-weight: 500;
+}
+
+.score-verdict {
+  margin-top: 10rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #26282c;
+}
+
+.score-pass-line {
+  margin-top: 8rpx;
+  color: #7a8290;
+  font-size: 24rpx;
+}
+
+.auto-tag {
+  position: absolute;
+  top: 24rpx;
+  right: -50rpx;
+  transform: rotate(45deg);
+  background: #ff8f1f;
+  color: #ffffff;
+  font-size: 20rpx;
+  padding: 6rpx 60rpx;
+}
+
+.score-stats {
+  display: flex;
+  margin-top: 44rpx;
+  padding-top: 30rpx;
+  border-top: 1rpx solid #f2f3f6;
+}
+
+.stat {
+  flex: 1;
+}
+
+.stat-num {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #26282c;
+}
+
+.stat-num.ok {
+  color: #17b26a;
+}
+
+.stat-num.err {
+  color: #ff5b2e;
+}
+
+.stat-label {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #7a8290;
+}
+
+.block {
+  margin-top: 24rpx;
+  background: #ffffff;
+  border-radius: 20rpx;
+  padding: 32rpx 24rpx;
+}
+
+.block-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #26282c;
+  margin-bottom: 10rpx;
+}
+
+.rq {
+  padding: 30rpx 0;
+  border-bottom: 1rpx solid #f2f3f6;
+}
+
+.rq:last-child {
+  border-bottom: none;
+}
+
+.rq-head {
+  display: flex;
+  align-items: center;
+}
+
+.rq-idx {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26rpx;
+  color: #ffffff;
+}
+
+.rq-idx.ok {
+  background: #17b26a;
+}
+
+.rq-idx.bad {
+  background: #ff5b2e;
+}
+
+.rq-type {
+  margin-left: 16rpx;
+  color: #2f6bff;
+  background: #e8efff;
+  font-size: 22rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+}
+
+.rq-score {
+  margin-left: auto;
+  color: #a0a6b0;
+  font-size: 24rpx;
+}
+
+.rq-stem {
+  margin-top: 20rpx;
+  font-size: 28rpx;
+  color: #26282c;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.rq-option {
+  display: flex;
+  align-items: center;
+  margin-top: 16rpx;
+  border-radius: 12rpx;
+  padding: 14rpx 16rpx;
+  background: #f8f9fb;
+}
+
+.rq-option.right {
+  background: #e6f8ef;
+}
+
+.rq-option.wrong {
+  background: #ffefeb;
+}
+
+.rq-opt-key {
+  color: #7a8290;
+  font-size: 24rpx;
+  margin-right: 16rpx;
+  flex-shrink: 0;
+}
+
+.rq-opt-content {
+  font-size: 26rpx;
+  color: #3d4148;
+}
+
+.rq-answer {
+  margin-top: 18rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  font-size: 26rpx;
+}
+
+.rq-answer .mine.ok {
+  color: #17b26a;
+}
+
+.rq-answer .mine.bad {
+  color: #ff5b2e;
+}
+
+.rq-answer .right {
+  color: #17b26a;
+}
+
+.rq-analysis {
+  margin-top: 12rpx;
+  background: #f8f9fb;
+  border-radius: 12rpx;
+  padding: 18rpx 20rpx;
+  font-size: 24rpx;
+  color: #5b616b;
+  line-height: 1.7;
+}
+
+.footer-btn {
+  margin-top: 40rpx;
+  text-align: center;
+  background: #2f6bff;
+  color: #ffffff;
+  font-size: 32rpx;
+  font-weight: 600;
+  border-radius: 999rpx;
+  padding: 22rpx 0;
+}
+</style>
