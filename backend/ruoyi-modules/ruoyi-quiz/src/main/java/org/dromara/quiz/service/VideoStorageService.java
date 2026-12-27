@@ -107,7 +107,15 @@ public class VideoStorageService {
     }
 
     /**
-     * 签名 URL 的 host 替换为对外 endpoint（生产 Nginx 反代场景）
+     * 签名 URL 的 host 替换为对外 endpoint（生产 Nginx/CDN 反代场景）
+     * <p>
+     * publicEndpoint 支持两种形态：
+     * 1. 完整域名（可带部署子路径），如 https://cdn.example.com/quiz-video —— 替换为该绝对地址；
+     * 2. 纯路径（无 scheme），如 /minio-video —— 返回相对 URL，与页面任意 origin 同源，
+     *    适配 H5 本地联调的 Vite 同源代理（见 miniprogram/vite.config.js）。
+     * <p>
+     * 注意：必须纯字符串拼接，不能用 URI 多参构造器——它会对 query 再编码一次，
+     * 破坏 SigV4 签名参数（%2F 被编成 %252F 导致 Credential 校验失败）。
      */
     private String replaceEndpoint(String url) {
         if (properties.getPublicEndpoint() == null || properties.getPublicEndpoint().isBlank()) {
@@ -115,9 +123,18 @@ public class VideoStorageService {
         }
         try {
             URI origin = URI.create(url);
-            URI target = URI.create(properties.getPublicEndpoint());
-            return new URI(target.getScheme(), null, target.getHost(), target.getPort(),
-                origin.getRawPath(), origin.getRawQuery(), null).toString();
+            String endpoint = properties.getPublicEndpoint().trim();
+            String tail = origin.getRawPath()
+                + (origin.getRawQuery() == null ? "" : "?" + origin.getRawQuery());
+            if (!endpoint.startsWith("http://") && !endpoint.startsWith("https://")) {
+                // 纯路径前缀：返回相对 URL（同源代理转发）
+                String basePath = endpoint.replaceAll("/+$", "");
+                return basePath + tail;
+            }
+            URI target = URI.create(endpoint);
+            String basePath = target.getRawPath() == null ? "" : target.getRawPath().replaceAll("/+$", "");
+            return new StringBuilder(target.getScheme()).append("://").append(target.getRawAuthority())
+                .append(basePath).append(tail).toString();
         } catch (Exception e) {
             log.warn("publicEndpoint 替换失败，返回原签名 URL：{}", e.getMessage());
             return url;

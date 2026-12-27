@@ -314,6 +314,10 @@ assert_eq "播放鉴权（已授权课时）" "$(json_field '.code' "$pa")" "200
 assert_eq "签名有效期 7200 秒" "$(json_field '.data.expiresInSeconds' "$pa")" "7200"
 PLAY_URL=$(json_field '.data.playUrl' "$pa")
 [[ "$PLAY_URL" == *X-Amz-Signature* ]] && ok "返回 MinIO 签名 URL" || bad "签名 URL 异常（$PLAY_URL）"
+# publicEndpoint 配置为相对路径（/minio-video）时换算为 MinIO 直连绝对 URL 再验证下载
+case "$PLAY_URL" in
+  /*) PLAY_URL="http://127.0.0.1:9100${PLAY_URL#/minio-video}" ;;
+esac
 signed_code=$(curl -s -o /dev/null -w '%{http_code}' "$PLAY_URL")
 assert_eq "签名 URL 可下载视频" "$signed_code" "200"
 raw_code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:9100/quiz-video/$OBJECT_KEY")

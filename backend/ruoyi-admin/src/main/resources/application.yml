@@ -414,5 +414,7 @@ quiz:
     bucket: quiz-video
     # 播放签名 URL 有效期（分钟），过期即失效（FR-V16 防盗链）
     presign-expire-minutes: 120
-    # 生产环境对外域名（Nginx 反代 MinIO），如 https://cdn.example.com；不配置则与 endpoint 一致
-    # public-endpoint:
+    # 对外播放地址：纯路径表示与页面同源的相对 URL（H5 本地联调走 Vite 代理 /minio-video，
+    # 见 miniprogram/vite.config.js）；生产环境改为 Nginx/CDN 反代 MinIO 的完整域名，
+    # 如 https://cdn.example.com/quiz-video；留空则与 endpoint 一致
+    public-endpoint: /minio-video
