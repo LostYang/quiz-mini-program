@@ -1,14 +1,29 @@
 <script setup>
-// 我的：学员信息 + 我的课程入口 + 退出登录
+// 我的：学员信息 + 今日概览 + 我的课程入口 + 退出登录
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { user as userState, isLoggedIn, logout } from '@/store/user'
+import { apiStatsToday } from '@/api/stats'
+import { formatDuration } from '@/utils/format'
 
 const logged = ref(false)
+const today = ref(null)
 
 onShow(() => {
   logged.value = isLoggedIn()
+  if (logged.value) {
+    loadToday()
+  }
 })
+
+// 今日概览（FR-H01）
+function loadToday() {
+  apiStatsToday()
+    .then((data) => {
+      today.value = data
+    })
+    .catch(() => {})
+}
 
 const nickname = computed(() => (userState.value && userState.value.nickname) || '微信用户')
 const avatar = computed(() => (userState.value && userState.value.avatar) || '')
@@ -24,6 +39,14 @@ function goCourses() {
     return
   }
   uni.navigateTo({ url: '/pages/my/courses' })
+}
+
+function goStats() {
+  if (!logged.value) {
+    goLogin()
+    return
+  }
+  uni.navigateTo({ url: '/pages/my/stats' })
 }
 
 // 兑换页为普通页面（已移出 tabBar），使用 navigateTo
@@ -61,8 +84,38 @@ function handleLogout() {
       <view v-if="!logged" class="login-btn" @tap.stop="goLogin">登录</view>
     </view>
 
+    <!-- 今日概览（登录后展示，点击进入学习统计） -->
+    <view v-if="logged" class="today-card" @tap="goStats">
+      <view class="today-head">
+        <view class="today-title">今日学习</view>
+        <view class="streak">
+          <text class="streak-num">{{ today ? today.streakDays : 0 }}</text>
+          <text>天</text>
+        </view>
+      </view>
+      <view class="today-grid">
+        <view class="today-item">
+          <view class="today-num">{{ today ? today.answered : 0 }}</view>
+          <view class="today-label">今日答题</view>
+        </view>
+        <view class="today-item">
+          <view class="today-num">{{ today ? today.accuracy : 0 }}%</view>
+          <view class="today-label">正确率</view>
+        </view>
+        <view class="today-item">
+          <view class="today-num">{{ formatDuration(today ? today.studySeconds : 0) }}</view>
+          <view class="today-label">学习时长</view>
+        </view>
+      </view>
+    </view>
+
     <!-- 功能菜单 -->
     <view class="menu">
+      <view class="menu-item" @tap="goStats">
+        <view class="menu-icon">📊</view>
+        <view class="menu-text">学习统计</view>
+        <view class="arrow">›</view>
+      </view>
       <view class="menu-item" @tap="goCourses">
         <view class="menu-icon">📚</view>
         <view class="menu-text">我的课程</view>
@@ -147,6 +200,61 @@ function handleLogout() {
   font-size: 26rpx;
   padding: 10rpx 32rpx;
   border-radius: 999rpx;
+}
+
+.today-card {
+  margin-top: 30rpx;
+  background: linear-gradient(135deg, #2f6bff, #6f9bff);
+  border-radius: 20rpx;
+  padding: 30rpx 32rpx;
+}
+
+.today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.today-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.streak {
+  display: flex;
+  align-items: baseline;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 22rpx;
+}
+
+.streak-num {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #ffffff;
+  margin-right: 4rpx;
+}
+
+.today-grid {
+  display: flex;
+  margin-top: 24rpx;
+}
+
+.today-item {
+  flex: 1;
+  text-align: center;
+}
+
+.today-num {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.today-label {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .menu {

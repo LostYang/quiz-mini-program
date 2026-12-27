@@ -51,6 +51,10 @@
     {
       "path": "pages/my/courses",
       "style": { "navigationBarTitleText": "我的课程", "enablePullDownRefresh": true }
+    },
+    {
+      "path": "pages/my/stats",
+      "style": { "navigationBarTitleText": "学习统计" }
     }
   ],
   "tabBar": {
