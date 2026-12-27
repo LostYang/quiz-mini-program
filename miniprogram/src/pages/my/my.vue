@@ -79,6 +79,15 @@ function goFavorites() {
   uni.navigateTo({ url: '/pages/my/favorites' })
 }
 
+// 我的笔记（FR-J06/G09）：题目笔记跨设备同步
+function goNotes() {
+  if (!logged.value) {
+    goLogin()
+    return
+  }
+  uni.navigateTo({ url: '/pages/my/notes' })
+}
+
 // 我的纠错（FR-AQ10）：纠错工单进度与处理回复
 function goFeedback() {
   if (!logged.value) {
@@ -197,6 +206,11 @@ function handleLogout() {
       <view class="menu-item" @tap="goFavorites">
         <view class="menu-icon">⭐</view>
         <view class="menu-text">我的收藏</view>
+        <view class="arrow">›</view>
+      </view>
+      <view class="menu-item" @tap="goNotes">
+        <view class="menu-icon">📒</view>
+        <view class="menu-text">我的笔记</view>
         <view class="arrow">›</view>
       </view>
       <view class="menu-item" @tap="goFeedback">

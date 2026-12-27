@@ -10,7 +10,9 @@ import {
   apiFavoriteToggle,
   apiFavoriteStatus
 } from '@/api/quiz'
+import { apiNoteStatus } from '@/api/note'
 import FeedbackSheet from '@/components/FeedbackSheet.vue'
+import NoteSheet from '@/components/NoteSheet.vue'
 import { formatDuration } from '@/utils/format'
 
 // 页面入参：courseId 必填；mode 练习模式；chapterId 章节练习；sessionId 断点续答；title 标题
@@ -38,6 +40,9 @@ const favoriteMap = ref({})
 const favBusy = ref(false)
 // 纠错弹层（FR-F12）：当前题纠错入口
 const showFeedback = ref(false)
+// 题目笔记（FR-G08）：qid -> 笔记内容；标记已记并可从弹层回显
+const noteMap = ref({})
+const showNote = ref(false)
 
 onLoad((query) => {
   courseId.value = query.courseId
@@ -98,6 +103,7 @@ function applySession(vo) {
   )
   goto(firstUnanswered >= 0 ? firstUnanswered : 0)
   loadFavoriteStatus()
+  loadNoteStatus()
 }
 
 // 初始化收藏星标（按题分批查询，静默失败不影响做题）
@@ -116,6 +122,35 @@ async function loadFavoriteStatus() {
   } catch (e) {
     // 忽略：星标默认未收藏态
   }
+}
+
+// 初始化题目笔记标记（按题分批查询，静默失败不影响做题）
+async function loadNoteStatus() {
+  const ids = [...new Set(questions.value.map((q) => q.id))]
+  if (!ids.length) return
+  try {
+    const map = {}
+    for (let i = 0; i < ids.length; i += 100) {
+      const part = ids.slice(i, i + 100)
+      const list = await apiNoteStatus(part)
+      ;(list || []).forEach((n) => (map[n.questionId] = n.content))
+    }
+    noteMap.value = map
+  } catch (e) {
+    // 忽略：笔记标记默认未记态
+  }
+}
+
+// 当前题是否已记笔记（按钮高亮）
+const hasNote = computed(() => !!(currentQuestion.value && noteMap.value[currentQuestion.value.id]))
+
+// 笔记保存/删除后同步标记（弹层内已回显与提交）
+function onNoteSaved(text) {
+  if (currentQuestion.value) noteMap.value[currentQuestion.value.id] = text
+}
+
+function onNoteRemoved() {
+  if (currentQuestion.value) delete noteMap.value[currentQuestion.value.id]
 }
 
 // 收藏/取消当前题（星标即时切换）
@@ -327,6 +362,8 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
           <view class="q-fav" :class="{ active: isFav }" @tap="toggleFavorite">
             {{ isFav ? '★' : '☆' }}
           </view>
+          <!-- 笔记入口（FR-G08）：已记笔记高亮 -->
+          <view class="q-note" :class="{ has: hasNote }" @tap="showNote = true">笔记</view>
           <!-- 纠错入口（FR-F12） -->
           <view class="q-fb" @tap="showFeedback = true">纠错</view>
         </view>
@@ -438,6 +475,15 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
         :stem="currentQuestion.stem"
         @close="showFeedback = false"
       />
+      <!-- 笔记弹层（FR-G08） -->
+      <note-sheet
+        :show="showNote"
+        :question-id="currentQuestion.id"
+        :stem="currentQuestion.stem"
+        @close="showNote = false"
+        @saved="onNoteSaved"
+        @removed="onNoteRemoved"
+      />
     </template>
 
     <!-- 完成汇总 -->
@@ -547,9 +593,25 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
   padding: 4rpx 8rpx;
 }
 
+/* 笔记入口（FR-G08）：已记笔记高亮 */
+.q-note {
+  margin-left: auto;
+  color: #7a8290;
+  font-size: 24rpx;
+  border: 2rpx solid #e3e6eb;
+  border-radius: 999rpx;
+  padding: 2rpx 18rpx;
+}
+
+.q-note.has {
+  color: #2f6bff;
+  border-color: #2f6bff;
+  background: #e8efff;
+}
+
 /* 纠错入口（FR-F12） */
 .q-fb {
-  margin-left: auto;
+  margin-left: 16rpx;
   color: #7a8290;
   font-size: 24rpx;
   border: 2rpx solid #e3e6eb;

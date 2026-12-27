@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { onLoad, onShareAppMessage } from '@dcloudio/uni-app'
 import { apiExamReport } from '@/api/quiz'
 import FeedbackSheet from '@/components/FeedbackSheet.vue'
+import NoteSheet from '@/components/NoteSheet.vue'
 
 const attemptId = ref(null)
 const auto = ref(0)
@@ -16,6 +17,14 @@ const feedbackQuestion = ref(null)
 function openFeedback(q) {
   feedbackQuestion.value = q
   showFeedback.value = true
+}
+// 逐题笔记（FR-G08）：弹层自动加载已有笔记
+const noteQuestion = ref(null)
+const showNote = ref(false)
+
+function openNote(q) {
+  noteQuestion.value = q
+  showNote.value = true
 }
 
 onLoad((query) => {
@@ -126,6 +135,8 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
             </view>
             <view class="rq-type">{{ TYPE_NAMES[q.type] || '题目' }}</view>
             <view class="rq-score">{{ q.score }}/{{ q.fullScore }} 分</view>
+            <!-- 逐题笔记入口（FR-G08） -->
+            <view class="rq-note" @tap="openNote(q)">笔记</view>
             <!-- 逐题纠错入口（FR-F12） -->
             <view class="rq-fb" @tap="openFeedback(q)">纠错</view>
           </view>
@@ -192,6 +203,13 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
         :question-id="feedbackQuestion && feedbackQuestion.questionId"
         :stem="feedbackQuestion ? feedbackQuestion.stem : ''"
         @close="showFeedback = false"
+      />
+      <!-- 笔记弹层（FR-G08） -->
+      <note-sheet
+        :show="showNote"
+        :question-id="noteQuestion && noteQuestion.questionId"
+        :stem="noteQuestion ? noteQuestion.stem : ''"
+        @close="showNote = false"
       />
     </template>
   </view>
@@ -385,6 +403,16 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
   margin-left: auto;
   color: #a0a6b0;
   font-size: 24rpx;
+}
+
+/* 逐题笔记入口（FR-G08） */
+.rq-note {
+  margin-left: 16rpx;
+  color: #7a8290;
+  font-size: 22rpx;
+  border: 2rpx solid #e3e6eb;
+  border-radius: 999rpx;
+  padding: 2rpx 16rpx;
 }
 
 /* 逐题纠错入口（FR-F12） */

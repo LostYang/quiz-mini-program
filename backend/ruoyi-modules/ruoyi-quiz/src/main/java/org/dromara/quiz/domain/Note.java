@@ -8,7 +8,7 @@ import lombok.EqualsAndHashCode;
 import java.io.Serial;
 
 /**
- * 题目笔记对象 note
+ * 题目笔记对象 note（FR-G08/G09：每题一条私有笔记，服务端存储跨设备同步）
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -35,7 +35,7 @@ public class Note extends QuizEntity {
     private Long questionId;
 
     /**
-     * 笔记内容
+     * 笔记内容（≤2000 字）
      */
     private String content;
 

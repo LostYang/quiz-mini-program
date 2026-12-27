@@ -77,6 +77,10 @@
       "style": { "navigationBarTitleText": "我的收藏", "enablePullDownRefresh": true }
     },
     {
+      "path": "pages/my/notes",
+      "style": { "navigationBarTitleText": "我的笔记", "enablePullDownRefresh": true }
+    },
+    {
       "path": "pages/my/feedback",
       "style": { "navigationBarTitleText": "我的纠错", "enablePullDownRefresh": true }
     },
