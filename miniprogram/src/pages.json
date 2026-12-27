@@ -73,6 +73,10 @@
       "style": { "navigationBarTitleText": "考试记录", "enablePullDownRefresh": true }
     },
     {
+      "path": "pages/my/favorites",
+      "style": { "navigationBarTitleText": "我的收藏", "enablePullDownRefresh": true }
+    },
+    {
       "path": "pages/my/settings",
       "style": { "navigationBarTitleText": "设置" }
     },

@@ -125,3 +125,30 @@ export function apiWrongBook(params) {
 export function apiWrongMarkMastered(questionId) {
   return post(`/api/wrong-book/${questionId}/mastered`, null, true)
 }
+
+/**
+ * 收藏/取消收藏题目（幂等 toggle）
+ * @param {number} questionId
+ * @returns {Promise<boolean>} true=已收藏 false=已取消
+ */
+export function apiFavoriteToggle(questionId) {
+  return post('/api/favorite/toggle', { questionId }, true)
+}
+
+/**
+ * 批量查询收藏状态（练习页初始化星标；单次最多 100 题）
+ * @param {Array<number>} questionIds
+ * @returns {Promise<Array<number>>} 已收藏的题目 id 列表
+ */
+export function apiFavoriteStatus(questionIds) {
+  return post('/api/favorite/status', { questionIds }, true)
+}
+
+/**
+ * 收藏夹分页（可按课程筛选，收藏时间倒序）
+ * @param {Object} params { courseId?, pageNum, pageSize }
+ * @returns {Promise<Object>} PageResult<AppFavoriteVo> { rows, total }
+ */
+export function apiFavoriteList(params) {
+  return get('/api/favorite/list', params, true)
+}

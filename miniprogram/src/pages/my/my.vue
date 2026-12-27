@@ -58,6 +58,15 @@ function goExamRecords() {
   uni.navigateTo({ url: '/pages/my/exam-records' })
 }
 
+// 我的收藏（FR-G06/G07）：题目收藏夹，可按课程筛选生成收藏练习
+function goFavorites() {
+  if (!logged.value) {
+    goLogin()
+    return
+  }
+  uni.navigateTo({ url: '/pages/my/favorites' })
+}
+
 // 我的订单（FR-I09/I10）
 function goOrders() {
   if (!logged.value) {
@@ -161,6 +170,11 @@ function handleLogout() {
       <view class="menu-item" @tap="goExamRecords">
         <view class="menu-icon">📝</view>
         <view class="menu-text">考试记录</view>
+        <view class="arrow">›</view>
+      </view>
+      <view class="menu-item" @tap="goFavorites">
+        <view class="menu-icon">⭐</view>
+        <view class="menu-text">我的收藏</view>
         <view class="arrow">›</view>
       </view>
       <view class="menu-item" @tap="goOrders">

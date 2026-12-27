@@ -6,7 +6,9 @@ import {
   apiPracticeStart,
   apiPracticeDetail,
   apiPracticeAnswer,
-  apiPracticeFinish
+  apiPracticeFinish,
+  apiFavoriteToggle,
+  apiFavoriteStatus
 } from '@/api/quiz'
 import { formatDuration } from '@/utils/format'
 
@@ -30,6 +32,9 @@ const showCard = ref(false)
 const submitting = ref(false)
 const loading = ref(true)
 const enterTs = ref(0)
+// 收藏状态（FR-G06）：qid -> true 已收藏；练习中可收藏/取消
+const favoriteMap = ref({})
+const favBusy = ref(false)
 
 onLoad((query) => {
   courseId.value = query.courseId
@@ -89,7 +94,44 @@ function applySession(vo) {
     (q) => !answers.value[q.id]
   )
   goto(firstUnanswered >= 0 ? firstUnanswered : 0)
+  loadFavoriteStatus()
 }
+
+// 初始化收藏星标（按题分批查询，静默失败不影响做题）
+async function loadFavoriteStatus() {
+  const ids = [...new Set(questions.value.map((q) => q.id))]
+  if (!ids.length) return
+  try {
+    const map = {}
+    // 后端单次上限 100，超出分批
+    for (let i = 0; i < ids.length; i += 100) {
+      const part = ids.slice(i, i + 100)
+      const list = await apiFavoriteStatus(part)
+      ;(list || []).forEach((id) => (map[id] = true))
+    }
+    favoriteMap.value = map
+  } catch (e) {
+    // 忽略：星标默认未收藏态
+  }
+}
+
+// 收藏/取消当前题（星标即时切换）
+async function toggleFavorite() {
+  const q = currentQuestion.value
+  if (!q || favBusy.value) return
+  favBusy.value = true
+  try {
+    const favorited = await apiFavoriteToggle(q.id)
+    favoriteMap.value = { ...favoriteMap.value, [q.id]: favorited }
+    uni.showToast({ title: favorited ? '已收藏' : '已取消收藏', icon: 'none' })
+  } catch (e) {
+    // 失败已在请求层 toast
+  } finally {
+    favBusy.value = false
+  }
+}
+
+const isFav = computed(() => !!(currentQuestion.value && favoriteMap.value[currentQuestion.value.id]))
 
 // 选项按 sort 排序（保险处理）
 function sortOptions(list) {
@@ -277,6 +319,10 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
           <view class="q-type">{{ TYPE_NAMES[currentQuestion.type] || '题目' }}</view>
           <view v-if="currentQuestion.difficulty" class="q-diff">
             {{ DIFF_NAMES[currentQuestion.difficulty] || '' }}
+          </view>
+          <!-- 收藏星标（FR-G06） -->
+          <view class="q-fav" :class="{ active: isFav }" @tap="toggleFavorite">
+            {{ isFav ? '★' : '☆' }}
           </view>
         </view>
         <view class="q-stem">{{ currentQuestion.stem }}</view>
@@ -480,6 +526,17 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
 .q-meta {
   display: flex;
   align-items: center;
+}
+
+.q-fav {
+  margin-left: auto;
+  font-size: 40rpx;
+  color: #c3c8d1;
+  padding: 4rpx 8rpx;
+}
+
+.q-fav.active {
+  color: #f7b500;
 }
 
 .q-type {
