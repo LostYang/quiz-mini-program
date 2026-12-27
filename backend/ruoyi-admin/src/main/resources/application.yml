@@ -435,3 +435,26 @@ quiz:
     # 头像对外访问前缀：纯路径走同源代理（H5 Vite /minio-avatar，小程序拼 BASE_URL）；
     # 生产改为 Nginx/CDN 反代 MinIO 的完整域名或纯路径
     avatar-public-endpoint: /minio-avatar
+  video:
+    # HLS 播放入口 token 签名密钥（play-auth 签发 / playlist.m3u8 验签共用），
+    # 生产环境必须替换为随机长串（FR-V08 分片鉴权）
+    play-token-secret: quiz-video-play-secret-dev
+    # HLS 播放入口 token 有效期（分钟），过期后需重新调 play-auth
+    play-token-expire-minutes: 30
+    transcode:
+      # 转码执行器开关（FR-AV02）：关闭后 PENDING 队列不再被消费
+      enabled: true
+      # 每分钟轮询一次待转码队列
+      cron: '0 */1 * * * ?'
+      # ffmpeg 可执行文件路径（默认 PATH 查找；容器部署写绝对路径）
+      ffmpeg-path: ffmpeg
+      # 每轮最多转码的课时数（CPU 密集，串行小批量防打满机器）
+      batch-size: 2
+      # HLS 分片时长（秒）
+      segment-seconds: 10
+      # 转码目标分辨率（MVP 固定 720P 单档，按需可扩展 1080P 多档）
+      height: 720
+      # 单次 ffmpeg 超时（分钟）
+      ffmpeg-timeout-minutes: 90
+      # PROCESSING 卡死恢复阈值（分钟）：进程崩溃后由补偿任务重置回待转码
+      processing-timeout-minutes: 30

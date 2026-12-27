@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { apiPlayAuth, apiReportProgress } from '@/api/video'
 import { isLoggedIn } from '@/store/user'
+import { resolveUrl } from '@/utils/request'
 
 const videoId = ref(null)
 const courseId = ref(null)
@@ -182,7 +183,7 @@ function goBuy() {
       <video
         id="lesson-player"
         class="player"
-        :src="auth.playUrl"
+        :src="resolveUrl(auth.playUrl)"
         :title="auth.title"
         controls
         autoplay

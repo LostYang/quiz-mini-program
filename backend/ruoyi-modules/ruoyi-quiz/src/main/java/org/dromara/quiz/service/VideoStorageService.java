@@ -2,6 +2,7 @@ package org.dromara.quiz.service;
 
 import cn.hutool.core.util.IdUtil;
 import io.minio.BucketExistsArgs;
+import io.minio.GetObjectArgs;
 import io.minio.GetPresignedObjectUrlArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
@@ -17,6 +18,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -82,6 +87,61 @@ public class VideoStorageService {
         } catch (Exception e) {
             log.error("视频上传失败：{}", e.getMessage(), e);
             throw new ServiceException("视频上传失败，请检查 MinIO 服务");
+        }
+    }
+
+    /**
+     * 下载对象到本地文件（转码执行器取源视频用）
+     *
+     * @param objectKey 对象键（course_video.file_url / hls_url）
+     * @param target    本地目标路径（不存在则创建）
+     */
+    public void download(String objectKey, Path target) {
+        try (InputStream in = client.getObject(GetObjectArgs.builder()
+            .bucket(properties.getBucket())
+            .object(objectKey)
+            .build())) {
+            Files.createDirectories(target.getParent());
+            Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+        } catch (Exception e) {
+            log.error("MinIO 下载失败 key={}：{}", objectKey, e.getMessage());
+            throw new ServiceException("视频源文件读取失败，请确认 MinIO 服务可用");
+        }
+    }
+
+    /**
+     * 上传本地文件（转码产物 m3u8/ts 入桶）
+     *
+     * @param objectKey   对象键
+     * @param file        本地文件
+     * @param contentType MIME 类型（m3u8 为 application/vnd.apple.mpegurl，ts 为 video/mp2t）
+     */
+    public void putFile(String objectKey, Path file, String contentType) {
+        try (InputStream in = Files.newInputStream(file)) {
+            client.putObject(PutObjectArgs.builder()
+                .bucket(properties.getBucket())
+                .object(objectKey)
+                .stream(in, Files.size(file), -1)
+                .contentType(contentType)
+                .build());
+        } catch (Exception e) {
+            log.error("MinIO 上传失败 key={}：{}", objectKey, e.getMessage());
+            throw new ServiceException("转码产物上传失败，请确认 MinIO 服务可用");
+        }
+    }
+
+    /**
+     * 读取对象文本内容（HLS 播放列表动态重写用，m3u8 为 UTF-8 文本）
+     */
+    public String readText(String objectKey) {
+        try (InputStream in = client.getObject(GetObjectArgs.builder()
+            .bucket(properties.getBucket())
+            .object(objectKey)
+            .build())) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            log.error("MinIO 读取失败 key={}：{}", objectKey, e.getMessage());
+            throw new ServiceException("播放列表读取失败，请稍后重试");
         }
     }
 

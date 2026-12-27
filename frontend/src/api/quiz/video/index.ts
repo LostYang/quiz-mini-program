@@ -60,6 +60,13 @@ export function changeVideoTrial(id: string | number, flag: 0 | 1) {
 }
 
 /**
+ * 重试转码（FR-AV13）：失败课时不需重传视频，重新入队转码
+ */
+export function retryTranscode(id: string | number) {
+  return request({ url: `/quiz/video/${id}/transcode/retry`, method: 'post' });
+}
+
+/**
  * 上传视频到 MinIO 私有桶，返回 objectKey（写入课时 fileUrl）
  */
 export function uploadVideo(file: File): AxiosPromise<string> {

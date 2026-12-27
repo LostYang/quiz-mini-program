@@ -70,6 +70,16 @@ public class CourseVideo extends QuizEntity {
     private String transcodeStatus;
 
     /**
+     * 最近一次转码失败原因（FR-AV13）
+     */
+    private String transcodeError;
+
+    /**
+     * 转码尝试次数（含管理端重试累计）
+     */
+    private Integer transcodeAttempts;
+
+    /**
      * 视频版本（替换视频保留课时记录）
      */
     private Integer version;

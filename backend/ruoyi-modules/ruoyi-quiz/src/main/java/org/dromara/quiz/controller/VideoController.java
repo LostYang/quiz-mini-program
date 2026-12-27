@@ -28,6 +28,7 @@ import org.dromara.quiz.mapper.CourseVideoChapterMapper;
 import org.dromara.quiz.mapper.CourseVideoMapper;
 import org.dromara.quiz.mapper.VideoTaskMapper;
 import org.dromara.quiz.service.VideoStorageService;
+import org.dromara.quiz.service.VideoTranscodeService;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -61,6 +62,7 @@ public class VideoController extends BaseController {
     private final CourseMapper courseMapper;
     private final VideoTaskMapper taskMapper;
     private final VideoStorageService videoStorageService;
+    private final VideoTranscodeService videoTranscodeService;
 
     /**
      * 章节列表（不分页，按课程查询）
@@ -219,6 +221,14 @@ public class VideoController extends BaseController {
             video.setVersion(old.getVersion() + 1);
             video.setTranscodeStatus("PENDING");
         }
+        // 显式上架动作校验（FR-AV13：未转码完成不可发布；替换新视频必然处于待转码态）
+        if ("ON".equals(bo.getStatus()) && !"ON".equals(old.getStatus())) {
+            String effectiveUrl = bo.getFileUrl() != null ? bo.getFileUrl() : old.getFileUrl();
+            String blocked = publishBlockReason(effectiveUrl, old.getTranscodeStatus());
+            if (blocked != null) {
+                return R.fail(blocked);
+            }
+        }
         videoMapper.updateById(video);
         // 课程变更时新旧课程均需重算统计
         recalcCourseStats(old.getCourseId());
@@ -239,6 +249,17 @@ public class VideoController extends BaseController {
     public R<Void> changeStatus(@PathVariable Long id, @PathVariable String status) {
         if (!"ON".equals(status) && !"OFF".equals(status)) {
             return R.fail("非法状态值");
+        }
+        // FR-AV13：上传至私有桶的视频未转码完成不可上架（外链与无视频课时不受限）
+        if ("ON".equals(status)) {
+            CourseVideo video = videoMapper.selectById(id);
+            if (video == null) {
+                return R.fail("课时不存在");
+            }
+            String blocked = publishBlockReason(video.getFileUrl(), video.getTranscodeStatus());
+            if (blocked != null) {
+                return R.fail(blocked);
+            }
         }
         videoMapper.update(Wrappers.lambdaUpdate(CourseVideo.class)
             .set(CourseVideo::getStatus, status)
@@ -294,6 +315,37 @@ public class VideoController extends BaseController {
     public R<String> upload(@RequestParam("file") MultipartFile file) {
         // 用两参重载：单参 R.ok(String) 会把 objectKey 当作 msg 序列化（Java 重载优先非泛型方法）
         return R.ok("上传成功", videoStorageService.upload(file));
+    }
+
+    /**
+     * 重试转码（FR-AV13）：FAILED 课时重置为待转码，由转码任务下轮重新执行；
+     * 失败原因可在课时列表查看（transcodeError）
+     */
+    @SaCheckPermission("quiz:video:edit")
+    @Log(title = "视频转码", businessType = BusinessType.UPDATE)
+    @PostMapping("/{id}/transcode/retry")
+    public R<Void> retryTranscode(@PathVariable Long id) {
+        videoTranscodeService.retry(id);
+        return R.ok();
+    }
+
+    /**
+     * 上架拦截原因（FR-AV13 未转码完成不可发布）；null 表示可上架
+     */
+    private String publishBlockReason(String fileUrl, String transcodeStatus) {
+        if (StrUtil.isBlank(fileUrl) || fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) {
+            return null;
+        }
+        if (!"SUCCESS".equals(transcodeStatus)) {
+            String statusText;
+            switch (StrUtil.nullToDefault(transcodeStatus, "PENDING")) {
+                case "PROCESSING" -> statusText = "转码中";
+                case "FAILED" -> statusText = "转码失败，请在列表查看失败原因并重试";
+                default -> statusText = "待转码";
+            }
+            return "视频" + statusText + "，暂不可上架";
+        }
+        return null;
     }
 
     /**

@@ -6,7 +6,7 @@
           <div class="table-heading">
             <span class="panel-kicker">Quiz Module</span>
             <h3>视频课程管理</h3>
-            <p>章节 / 课时 / 试看 / 上下架；视频上传至 MinIO 私有桶，学员端经签名 URL 播放（FR-AV01~AV07）</p>
+            <p>章节 / 课时 / 试看 / 上下架；上传至 MinIO 私有桶自动转码 720P HLS，未转码完成不可上架（FR-AV01~AV07 / AV13）</p>
           </div>
         </div>
       </template>
@@ -21,6 +21,14 @@
         <el-form-item label="章节">
           <el-select v-model="query.chapterId" clearable placeholder="全部章节" style="width: 220px" @change="loadVideos">
             <el-option v-for="ch in chapterOptions" :key="ch.id" :label="ch.name" :value="ch.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="转码状态">
+          <el-select v-model="query.transcodeStatus" clearable placeholder="全部" style="width: 140px" @change="loadVideos">
+            <el-option label="待转码" value="PENDING" />
+            <el-option label="转码中" value="PROCESSING" />
+            <el-option label="已转码" value="SUCCESS" />
+            <el-option label="转码失败" value="FAILED" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -47,6 +55,17 @@
             />
           </template>
         </el-table-column>
+        <el-table-column label="转码" width="110" align="center">
+          <template #default="{ row }">
+            <el-tooltip
+              :disabled="row.transcodeStatus !== 'FAILED' || !row.transcodeError"
+              :content="row.transcodeError"
+              placement="top"
+            >
+              <el-tag :type="transcodeTagType(row.transcodeStatus)" size="small">{{ transcodeText(row.transcodeStatus) }}</el-tag>
+            </el-tooltip>
+          </template>
+        </el-table-column>
         <el-table-column label="状态" width="90" align="center">
           <template #default="{ row }">
             <el-tag :type="row.status === 'ON' ? 'success' : 'info'">{{ row.status === 'ON' ? '上架' : '下架' }}</el-tag>
@@ -58,11 +77,20 @@
             <el-tag v-else type="warning" size="small">未上传</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="250" fixed="right">
           <template #default="{ row }">
             <el-button v-hasPermi="['quiz:video:edit']" link type="primary" @click="openForm(row)">编辑</el-button>
             <el-button v-hasPermi="['quiz:video:edit']" link :type="row.status === 'ON' ? 'warning' : 'success'" @click="toggleStatus(row)">
               {{ row.status === 'ON' ? '下架' : '上架' }}
+            </el-button>
+            <el-button
+              v-if="row.transcodeStatus === 'FAILED' || row.transcodeStatus === 'PENDING'"
+              v-hasPermi="['quiz:video:edit']"
+              link
+              type="warning"
+              @click="handleRetryTranscode(row)"
+            >
+              重试转码
             </el-button>
             <el-button v-hasPermi="['quiz:video:remove']" link type="danger" @click="handleDelete(row)">删除</el-button>
           </template>
@@ -195,7 +223,7 @@ import { listCourse } from '@/api/quiz/course';
 import type { CourseVO } from '@/api/quiz/course/types';
 import {
   addChapter, addVideo, changeVideoStatus, changeVideoTrial, delVideos,
-  listChapter, listTask, listVideo, saveTask, updateVideo, uploadVideo
+  listChapter, listTask, listVideo, retryTranscode, saveTask, updateVideo, uploadVideo
 } from '@/api/quiz/video';
 import type { ChapterForm, ChapterVO, TaskForm, TaskVO, VideoForm, VideoVO } from '@/api/quiz/video/types';
 
@@ -204,7 +232,11 @@ const chapterOptions = ref<ChapterVO[]>([]);
 const videoList = ref<VideoVO[]>([]);
 const loading = ref(false);
 
-const query = reactive<{ courseId?: string; chapterId?: string }>({ courseId: undefined, chapterId: undefined });
+const query = reactive<{ courseId?: string; chapterId?: string; transcodeStatus?: string }>({
+  courseId: undefined,
+  chapterId: undefined,
+  transcodeStatus: undefined
+});
 
 const chapterVisible = ref(false);
 const chapterForm = reactive<ChapterForm>({ courseId: '', name: '', sort: 0 });
@@ -247,7 +279,13 @@ async function loadVideos() {
   }
   loading.value = true;
   try {
-    const res = await listVideo({ courseId: query.courseId, chapterId: query.chapterId, pageNum: 1, pageSize: 100 });
+    const res = await listVideo({
+      courseId: query.courseId,
+      chapterId: query.chapterId,
+      transcodeStatus: query.transcodeStatus,
+      pageNum: 1,
+      pageSize: 100
+    });
     videoList.value = res.data?.rows || [];
   } finally {
     loading.value = false;
@@ -317,6 +355,37 @@ async function submitForm() {
 
 async function toggleStatus(row: VideoVO) {
   await changeVideoStatus(row.id, row.status === 'ON' ? 'OFF' : 'ON');
+  await loadVideos();
+}
+
+// ---------- 转码状态（FR-AV02/AV13） ----------
+
+const transcodeStatusText: Record<string, string> = {
+  PENDING: '待转码',
+  PROCESSING: '转码中',
+  SUCCESS: '已转码',
+  FAILED: '失败'
+};
+const transcodeStatusTag: Record<string, string> = {
+  PENDING: 'warning',
+  PROCESSING: 'primary',
+  SUCCESS: 'success',
+  FAILED: 'danger'
+};
+
+function transcodeText(status?: string) {
+  return transcodeStatusText[status || ''] || '-';
+}
+
+function transcodeTagType(status?: string) {
+  return transcodeStatusTag[status || ''] || 'info';
+}
+
+/** 重试转码：FAILED / 长时间 PENDING（执行器停用）的课时重新入队，无需重传视频 */
+async function handleRetryTranscode(row: VideoVO) {
+  await ElMessageBox.confirm(`确认将课时「${row.title}」重新排队转码？`, '重试转码', { type: 'warning' });
+  await retryTranscode(row.id);
+  ElMessage.success('已重新排队，约 1 分钟内自动转码');
   await loadVideos();
 }
 

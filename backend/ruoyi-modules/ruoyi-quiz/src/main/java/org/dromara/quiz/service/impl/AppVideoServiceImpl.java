@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.dromara.common.core.exception.ServiceException;
 import org.dromara.quiz.config.MinioProperties;
+import org.dromara.quiz.config.VideoProperties;
 import org.dromara.quiz.domain.Course;
 import org.dromara.quiz.domain.CourseVideo;
 import org.dromara.quiz.domain.LearningProgress;
@@ -21,6 +22,13 @@ import org.dromara.quiz.service.IEnrollmentService;
 import org.dromara.quiz.service.VideoStorageService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
+import java.util.HexFormat;
 
 /**
  * 小程序端视频播放与学习进度Service实现
@@ -44,6 +52,7 @@ public class AppVideoServiceImpl implements IAppVideoService {
     private final IChapterTaskService chapterTaskService;
     private final VideoStorageService storageService;
     private final MinioProperties minioProperties;
+    private final VideoProperties videoProperties;
 
     @Override
     public PlayAuthVo playAuth(Long userIdOrNull, Long videoId) {
@@ -63,14 +72,26 @@ public class AppVideoServiceImpl implements IAppVideoService {
             throw new ServiceException("课时尚未上传视频，请稍后再试");
         }
         boolean external = source.startsWith("http://") || source.startsWith("https://");
-        String playUrl = external ? source : storageService.presignPlayUrl(source);
+        String playUrl;
+        Integer expires;
+        if (external) {
+            playUrl = source;
+            expires = 0;
+        } else if (source.endsWith(".m3u8")) {
+            // 转码完成的 HLS：返回后端播放入口（带短时 token），m3u8 动态重写分片签名 URL
+            playUrl = hlsEntryUrl(video.getId());
+            expires = videoProperties.getPlayTokenExpireMinutes() * 60;
+        } else {
+            playUrl = storageService.presignPlayUrl(source);
+            expires = minioProperties.getPresignExpireMinutes() * 60;
+        }
 
         PlayAuthVo vo = new PlayAuthVo();
         vo.setVideoId(video.getId());
         vo.setTitle(video.getTitle());
         vo.setDuration(video.getDuration());
         vo.setPlayUrl(playUrl);
-        vo.setExpiresInSeconds(external ? 0 : minioProperties.getPresignExpireMinutes() * 60);
+        vo.setExpiresInSeconds(expires);
         vo.setTrial(trial);
         if (userIdOrNull != null) {
             LearningProgress lp = findProgress(userIdOrNull, videoId);
@@ -84,9 +105,64 @@ public class AppVideoServiceImpl implements IAppVideoService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public VideoProgressVo reportProgress(Long userId, Long videoId, VideoProgressBo bo) {
+    public String buildPlaylist(Long videoId, long expireAt, String token) {
+        // 验签（HMAC 恒时比较防时序侧信道）：token 是 play-auth 已完成授权/试看校验后的短时凭证
+        String expected = signPlayToken(videoId, expireAt);
+        if (StrUtil.isBlank(token) || !MessageDigest.isEqual(
+            expected.getBytes(StandardCharsets.UTF_8), token.getBytes(StandardCharsets.UTF_8))) {
+            throw new ServiceException("播放地址签名无效");
+        }
+        if (Instant.now().getEpochSecond() >= expireAt) {
+            throw new ServiceException("播放地址已过期，请重新进入播放页");
+        }
+        // 播放地址仍需课时装态有效（下架/删除即刻失效）
         CourseVideo video = loadPlayable(videoId);
+        String hlsUrl = video.getHlsUrl();
+        if (StrUtil.isBlank(hlsUrl) || !hlsUrl.endsWith(".m3u8")) {
+            throw new ServiceException("课时暂无 HLS 播放列表，请稍后再试");
+        }
+        String playlist = storageService.readText(hlsUrl);
+        String segmentPrefix = hlsUrl.substring(0, hlsUrl.lastIndexOf('/') + 1);
+        // 分片行（非 # 开头）重写为短时签名绝对 URL：播放器请求分片不携带任何凭证，
+        // 分片鉴权完全依赖 MinIO presigned 签名（FR-V08 防盗链）
+        StringBuilder rewritten = new StringBuilder(playlist.length() + 512);
+        for (String line : playlist.split("\n", -1)) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                rewritten.append(line).append('\n');
+            } else {
+                rewritten.append(storageService.presignPlayUrl(segmentPrefix + trimmed)).append('\n');
+            }
+        }
+        return rewritten.toString();
+    }
+
+    /**
+     * HLS 播放入口地址（相对路径，小程序端拼请求 BASE_URL、H5 同源代理）
+     */
+    private String hlsEntryUrl(Long videoId) {
+        long expireAt = Instant.now().getEpochSecond() + videoProperties.getPlayTokenExpireMinutes() * 60L;
+        return "/api/videos/" + videoId + "/playlist.m3u8?e=" + expireAt + "&t=" + signPlayToken(videoId, expireAt);
+    }
+
+    /**
+     * 播放入口 token：HMAC-SHA256(secret, videoId:expireAt) 十六进制
+     */
+    private String signPlayToken(Long videoId, long expireAt) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(
+                videoProperties.getPlayTokenSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] digest = mac.doFinal((videoId + ":" + expireAt).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (Exception e) {
+            throw new ServiceException("播放地址签发失败");
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public VideoProgressVo reportProgress(Long userId, Long videoId, VideoProgressBo bo) {        CourseVideo video = loadPlayable(videoId);
         // 仅可播放课时才允许上报（未授权课程不产生学习记录）
         if (!enrollmentService.isActive(userId, video.getCourseId())
             && !Integer.valueOf(1).equals(video.getFreeTrial())) {

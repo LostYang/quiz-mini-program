@@ -22,7 +22,12 @@ export interface VideoVO {
   duration: number;
   fileUrl: string;
   freeTrial: number;
+  /** PENDING 待转码 / PROCESSING 转码中 / SUCCESS 成功 / FAILED 失败（FR-AV02） */
   transcodeStatus: string;
+  /** 最近一次转码失败原因（FR-AV13） */
+  transcodeError?: string;
+  /** 转码尝试次数（含重试累计） */
+  transcodeAttempts?: number;
   sort: number;
   status: string;
   createdAt: string;
@@ -32,6 +37,7 @@ export interface VideoQuery {
   courseId?: string | number;
   chapterId?: string | number;
   title?: string;
+  transcodeStatus?: string;
   pageNum?: number;
   pageSize?: number;
 }

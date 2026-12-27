@@ -8,8 +8,9 @@ import java.io.Serializable;
 /**
  * 播放鉴权结果（POST /api/videos/{id}/play-auth）
  * <p>
- * FR-V15/V16：播放地址为 MinIO presigned 短时 URL（或联调外链），过期即失效；
- * 同时返回断点位置，前端据此提示「继续上次观看」。
+ * FR-V15/V16：播放地址三类——转码完成为带短时 token 的 HLS 播放入口（分片再经
+ * MinIO presigned 签名）；未转码的私有对象为 presigned 短时 URL；联调外链直出。
+ * 过期即失效；同时返回断点位置，前端据此提示「继续上次观看」。
  */
 @Data
 public class PlayAuthVo implements Serializable {

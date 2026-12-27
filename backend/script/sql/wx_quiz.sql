@@ -164,6 +164,8 @@ create table course_video
     hls_url          varchar(500) default null comment 'HLS 播放地址（转码后）',
     free_trial       tinyint      not null default 0 comment '是否试看课时：0 否 / 1 是',
     transcode_status varchar(20)  not null default 'PENDING' comment '转码状态：PENDING 待转码 / PROCESSING 转码中 / SUCCESS 成功 / FAILED 失败',
+    transcode_error  varchar(500) default null comment '最近一次转码失败原因（FR-AV13）',
+    transcode_attempts int        not null default 0 comment '转码尝试次数（含管理端重试累计）',
     version          int          not null default 1 comment '视频版本（替换视频保留课时记录）',
     sort             int          not null default 0 comment '排序号',
     status           varchar(20)  not null default 'ON' comment '状态：ON 上架 / OFF 下架',
@@ -824,6 +826,13 @@ insert into message_template (id, scene, name, template_id, status, remark) valu
 -- ----------------------------
 alter table exam_attempt
     add column switch_count int not null default 0 comment '切屏次数（防作弊记录，仅提示与记录）' after submitted_at;
+
+-- ----------------------------
+-- FR-AV02/AV13 视频转码执行器：course_video 增加转码失败原因与尝试次数
+-- ----------------------------
+alter table course_video
+    add column transcode_error varchar(500) default null comment '最近一次转码失败原因（FR-AV13）' after transcode_status,
+    add column transcode_attempts int not null default 0 comment '转码尝试次数（含管理端重试累计）' after transcode_error;
 
 -- ----------------------------
 -- FR-K03 订阅消息：模板/订阅关系/下发日志三张表与场景种子数据
