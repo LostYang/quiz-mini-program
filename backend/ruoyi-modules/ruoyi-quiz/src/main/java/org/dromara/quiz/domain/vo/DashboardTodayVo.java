@@ -43,4 +43,9 @@ public class DashboardTodayVo implements Serializable {
      * 今日 GMV（分，PAID 订单实付金额合计）
      */
     private long todayGmv;
+
+    /**
+     * 今日付费学员数（今日 PAID 订单去重学员数，FR-AD02）
+     */
+    private long todayPaidUsers;
 }

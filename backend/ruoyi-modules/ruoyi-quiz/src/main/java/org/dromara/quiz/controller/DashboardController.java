@@ -12,11 +12,13 @@ import org.dromara.quiz.domain.Course;
 import org.dromara.quiz.domain.CourseEnrollment;
 import org.dromara.quiz.domain.ExamAnswer;
 import org.dromara.quiz.domain.ExamAttempt;
+import org.dromara.quiz.domain.LearningProgress;
 import org.dromara.quiz.domain.Order;
 import org.dromara.quiz.domain.PracticeAnswer;
 import org.dromara.quiz.domain.PracticeSession;
 import org.dromara.quiz.domain.Question;
 import org.dromara.quiz.domain.StudyRecord;
+import org.dromara.quiz.domain.vo.DashboardAlertsVo;
 import org.dromara.quiz.domain.vo.DashboardSummaryVo;
 import org.dromara.quiz.domain.vo.DashboardTodayVo;
 import org.dromara.quiz.domain.vo.DashboardTrendVo;
@@ -28,6 +30,7 @@ import org.dromara.quiz.mapper.CourseEnrollmentMapper;
 import org.dromara.quiz.mapper.CourseMapper;
 import org.dromara.quiz.mapper.ExamAnswerMapper;
 import org.dromara.quiz.mapper.ExamAttemptMapper;
+import org.dromara.quiz.mapper.LearningProgressMapper;
 import org.dromara.quiz.mapper.OrderMapper;
 import org.dromara.quiz.mapper.PracticeAnswerMapper;
 import org.dromara.quiz.mapper.PracticeSessionMapper;
@@ -68,6 +71,10 @@ public class DashboardController extends BaseController {
     private final ExamAttemptMapper examAttemptMapper;
     private final PracticeAnswerMapper practiceAnswerMapper;
     private final ExamAnswerMapper examAnswerMapper;
+    private final LearningProgressMapper learningProgressMapper;
+
+    /** 掉单判定：PENDING 待支付超过 24 小时（FR-AD06） */
+    private static final int DROP_ORDER_HOURS = 24;
 
     /**
      * 今日数据（新增学员/活跃学员/答题数/开通授权/订单数/GMV）
@@ -85,9 +92,12 @@ public class DashboardController extends BaseController {
             Wrappers.lambdaQuery(CourseEnrollment.class).ge(CourseEnrollment::getStartAt, todayStart))));
         vo.setTodayOrders(count(orderMapper.selectCount(
             Wrappers.lambdaQuery(Order.class).ge(Order::getCreatedAt, todayStart))));
-        vo.setTodayGmv(sumAmount(orderMapper.selectList(Wrappers.lambdaQuery(Order.class)
+        List<Order> todayPaid = orderMapper.selectList(Wrappers.lambdaQuery(Order.class)
+            .select(Order::getUserId, Order::getAmount)
             .eq(Order::getStatus, OrderStatus.PAID.getCode())
-            .ge(Order::getPaidAt, todayStart))));
+            .ge(Order::getPaidAt, todayStart));
+        vo.setTodayGmv(sumAmount(todayPaid));
+        vo.setTodayPaidUsers(todayPaid.stream().map(Order::getUserId).distinct().count());
         return R.ok(vo);
     }
 
@@ -107,10 +117,59 @@ public class DashboardController extends BaseController {
             Wrappers.lambdaQuery(CourseEnrollment.class)
                 .eq(CourseEnrollment::getStatus, EnrollmentStatus.ACTIVE.getCode()))));
         vo.setTotalGmv(sumAmount(orderMapper.selectList(Wrappers.lambdaQuery(Order.class)
+            .select(Order::getAmount)
             .eq(Order::getStatus, OrderStatus.PAID.getCode()))));
         vo.setPendingTickets(count(ticketMapper.selectCount(
             Wrappers.lambdaQuery(AfterSalesTicket.class)
                 .eq(AfterSalesTicket::getStatus, "OPEN"))));
+        // 学习/考试/视频累计表现（AS03/AS04/AS06、FR-AD08）
+        vo.setTotalAnswers(totalAnswers());
+        long answerCorrect = count(practiceAnswerMapper.selectCount(
+                Wrappers.lambdaQuery(PracticeAnswer.class).eq(PracticeAnswer::getIsCorrect, 1)))
+            + count(examAnswerMapper.selectCount(
+                Wrappers.lambdaQuery(ExamAnswer.class).eq(ExamAnswer::getIsCorrect, 1)));
+        vo.setAnswerCorrectRate(rate(answerCorrect, vo.getTotalAnswers()));
+        vo.setExamAttempts(count(examAttemptMapper.selectCount(
+            Wrappers.lambdaQuery(ExamAttempt.class)
+                .in(ExamAttempt::getStatus, List.of("SUBMITTED", "AUTO_SUBMITTED")))));
+        long examPassed = count(examAttemptMapper.selectCount(
+            Wrappers.lambdaQuery(ExamAttempt.class)
+                .in(ExamAttempt::getStatus, List.of("SUBMITTED", "AUTO_SUBMITTED"))
+                .eq(ExamAttempt::getPassed, 1)));
+        vo.setExamPassRate(rate(examPassed, vo.getExamAttempts()));
+        List<LearningProgress> progresses = learningProgressMapper.selectList(
+            Wrappers.lambdaQuery(LearningProgress.class)
+                .select(LearningProgress::getUserId, LearningProgress::getWatchedSeconds,
+                    LearningProgress::getCompleted));
+        vo.setVideoLearners(progresses.stream().map(LearningProgress::getUserId).distinct().count());
+        vo.setVideoCompletedCount(progresses.stream()
+            .filter(p -> Integer.valueOf(1).equals(p.getCompleted())).count());
+        vo.setVideoCompletedRate(rate(vo.getVideoCompletedCount(), progresses.size()));
+        long watchTotal = progresses.stream()
+            .mapToLong(p -> ObjectUtil.defaultIfNull(p.getWatchedSeconds(), 0)).sum();
+        vo.setAvgWatchSeconds(progresses.isEmpty() ? 0 : watchTotal / progresses.size());
+        return R.ok(vo);
+    }
+
+    /**
+     * 运营告警（FR-AD06：支付失败/掉单/售后工单）
+     */
+    @SaCheckPermission("quiz:dashboard:view")
+    @GetMapping("/alerts")
+    public R<DashboardAlertsVo> alerts() {
+        DashboardAlertsVo vo = new DashboardAlertsVo();
+        vo.setFailedOrders(count(orderMapper.selectCount(
+            Wrappers.lambdaQuery(Order.class).eq(Order::getStatus, OrderStatus.FAILED.getCode()))));
+        vo.setDroppedOrders(count(orderMapper.selectCount(
+            Wrappers.lambdaQuery(Order.class)
+                .eq(Order::getStatus, OrderStatus.PENDING.getCode())
+                .lt(Order::getCreatedAt, LocalDateTime.now().minusHours(DROP_ORDER_HOURS)))));
+        vo.setOpenTickets(count(ticketMapper.selectCount(
+            Wrappers.lambdaQuery(AfterSalesTicket.class)
+                .eq(AfterSalesTicket::getStatus, "OPEN"))));
+        vo.setProcessingTickets(count(ticketMapper.selectCount(
+            Wrappers.lambdaQuery(AfterSalesTicket.class)
+                .eq(AfterSalesTicket::getStatus, "PROCESSING"))));
         return R.ok(vo);
     }
 
@@ -202,5 +261,20 @@ public class DashboardController extends BaseController {
      */
     private long count(Long value) {
         return ObjectUtil.defaultIfNull(value, 0L);
+    }
+
+    /**
+     * 累计答题数（练习作答 + 考试作答）
+     */
+    private long totalAnswers() {
+        return count(practiceAnswerMapper.selectCount(Wrappers.emptyWrapper()))
+            + count(examAnswerMapper.selectCount(Wrappers.emptyWrapper()));
+    }
+
+    /**
+     * 比率（百分比取整，分母 0 时为 0）
+     */
+    private int rate(long numerator, long denominator) {
+        return denominator == 0 ? 0 : (int) Math.round(numerator * 100.0 / denominator);
     }
 }

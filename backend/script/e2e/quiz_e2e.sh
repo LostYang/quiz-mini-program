@@ -408,7 +408,49 @@ assert_eq "学员侧状态已解决" "$(json_field '.data.status' "$tkd2")" "RES
 assert_eq "学员侧状态文案" "$(json_field '.data.statusText' "$tkd2")" "已解决"
 assert_eq "学员侧可见客服回复" "$(json_field '.data.reply' "$tkd2")" "已补发课程授权，请刷新我的课程查看"
 
-echo "== 13. 鉴权与登出 =="
+echo "== 13. 管理端数据看板（FR-AD01~AD08 / §7.13 AS01~AS06） =="
+ADMIN=(-H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID")
+db_today=$(http "$BASE/quiz/dashboard/today" "${ADMIN[@]}")
+assert_eq "看板今日数据接口" "$(json_field '.code' "$db_today")" "200"
+assert_ge "今日新增学员 ≥1" "$(json_field '.data.todayNewUsers' "$db_today")" "1"
+assert_ge "今日活跃学员 ≥1" "$(json_field '.data.todayActiveUsers' "$db_today")" "1"
+assert_ge "今日答题数 ≥17（练习5+考试12）" "$(json_field '.data.todayAnswers' "$db_today")" "17"
+assert_ge "今日付费学员 ≥1" "$(json_field '.data.todayPaidUsers' "$db_today")" "1"
+assert_ge "今日开通授权 ≥2（兑换+购买）" "$(json_field '.data.todayEnrollments' "$db_today")" "2"
+assert_ge "今日订单数 ≥2" "$(json_field '.data.todayOrders' "$db_today")" "2"
+assert_gt "今日 GMV>0（分）" "$(json_field '.data.todayGmv' "$db_today")" "0"
+
+db_sum=$(http "$BASE/quiz/dashboard/summary" "${ADMIN[@]}")
+assert_eq "看板累计概览接口" "$(json_field '.code' "$db_sum")" "200"
+assert_ge "学员总数 ≥1" "$(json_field '.data.totalUsers' "$db_sum")" "1"
+assert_ge "上架课程 ≥1" "$(json_field '.data.totalCoursesOn' "$db_sum")" "1"
+assert_ge "已发布题目 ≥20" "$(json_field '.data.totalQuestionsPublished' "$db_sum")" "20"
+assert_ge "生效授权 ≥2" "$(json_field '.data.totalEnrollmentsActive' "$db_sum")" "2"
+assert_gt "累计 GMV>0" "$(json_field '.data.totalGmv' "$db_sum")" "0"
+assert_ge "累计答题数 ≥17" "$(json_field '.data.totalAnswers' "$db_sum")" "17"
+DB_RATE=$(json_field '.data.answerCorrectRate' "$db_sum")
+assert_ge "答题正确率为 0~100 数值" "$DB_RATE" "0"
+assert_ge "考试次数 ≥1" "$(json_field '.data.examAttempts' "$db_sum")" "1"
+assert_ge "考试通过率为 0~100 数值" "$(json_field '.data.examPassRate' "$db_sum")" "0"
+assert_ge "视频学习学员 ≥1" "$(json_field '.data.videoLearners' "$db_sum")" "1"
+assert_ge "已完课时数 ≥1" "$(json_field '.data.videoCompletedCount' "$db_sum")" "1"
+assert_gt "平均观看时长 >0 秒" "$(json_field '.data.avgWatchSeconds' "$db_sum")" "0"
+
+db_tr=$(http "$BASE/quiz/dashboard/trend?days=7" "${ADMIN[@]}")
+assert_eq "看板 7 天趋势接口" "$(json_field '.code' "$db_tr")" "200"
+assert_eq "趋势点数=7" "$(json_field '.data | length' "$db_tr")" "7"
+assert_ge "趋势末日答题数 ≥12（本日考试12题）" "$(json_field '.data[-1].answers' "$db_tr")" "12"
+assert_eq "趋势末日为今天" "$(json_field '.data[-1].date' "$db_tr")" "$(date +%F)"
+assert_ge "趋势末日新增学员 ≥1" "$(json_field '.data[-1].newUsers' "$db_tr")" "1"
+
+db_al=$(http "$BASE/quiz/dashboard/alerts" "${ADMIN[@]}")
+assert_eq "看板运营告警接口" "$(json_field '.code' "$db_al")" "200"
+assert_ge "掉单数字段存在且 ≥0" "$(json_field '.data.droppedOrders' "$db_al")" "0"
+assert_ge "支付失败订单数字段存在且 ≥0" "$(json_field '.data.failedOrders' "$db_al")" "0"
+assert_ge "待处理工单数字段存在且 ≥0" "$(json_field '.data.openTickets' "$db_al")" "0"
+assert_ge "处理中工单数字段存在且 ≥0" "$(json_field '.data.processingTickets' "$db_al")" "0"
+
+echo "== 14. 鉴权与登出 =="
 nouser=$(http "$BASE/api/stats/today")
 assert_eq "未登录访问统计返回 401" "$(json_field '.code' "$nouser")" "401"
 logout=$(http -X POST "$BASE/api/auth/logout" "${AUTH[@]}")
