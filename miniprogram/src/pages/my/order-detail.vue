@@ -31,6 +31,13 @@ function goCourse() {
     uni.navigateTo({ url: '/pages/course/detail?id=' + order.courseId })
   }
 }
+
+// 售后工单入口（FR-I10/I13）：携带订单与课程便于客服定位
+function goAfterSales() {
+  const order = detail.value && detail.value.order
+  const query = order ? `orderId=${order.id}&courseId=${order.courseId}` : ''
+  uni.navigateTo({ url: '/pages/my/after-sales' + (query ? '?' + query : '') })
+}
 </script>
 
 <template>
@@ -95,9 +102,12 @@ function goCourse() {
         </view>
       </view>
 
-      <!-- 售后说明（不支持退款，FR-I10/I19） -->
+      <!-- 售后说明与工单入口（不支持退款，FR-I10/I13/I19） -->
       <view class="after-sales">
-        课程为虚拟内容服务，开通后不支持退款；如遇课程未解锁或无法学习，请联系机构客服处理。
+        <view class="after-sales-text">
+          课程为虚拟内容服务，开通后不支持退款；如遇课程未解锁或无法学习，可提交售后工单处理。
+        </view>
+        <view class="after-sales-btn" @tap="goAfterSales">提交售后工单 ›</view>
       </view>
     </template>
   </view>
@@ -263,10 +273,19 @@ function goCourse() {
 }
 
 .after-sales {
+  text-align: center;
+  padding: 10rpx 32rpx 20rpx;
+}
+
+.after-sales-text {
   font-size: 22rpx;
   color: #9aa2af;
   line-height: 1.8;
-  text-align: center;
-  padding: 10rpx 32rpx 20rpx;
+}
+
+.after-sales-btn {
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: #2f6bff;
 }
 </style>

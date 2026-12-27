@@ -353,7 +353,62 @@ assert_eq "游客非试看课时拒绝" "$(json_field '.code' "$lp")" "500"
 np=$(http -X POST "$BASE/api/videos/$VID/progress" -H 'Content-Type: application/json' -d '{"positionSeconds":1}')
 assert_eq "未登录上报返回 401" "$(json_field '.code' "$np")" "401"
 
-echo "== 12. 鉴权与登出 =="
+echo "== 12. 售后工单闭环（FR-I13/AC-28，技术处理不退款） =="
+# 提交工单：从订单详情入口携带订单/课程（FR-I10 售后入口），关联第 10 节购买订单
+tk=$(http -X POST "$BASE/api/after-sales" "${AUTH[@]}" -H 'Content-Type: application/json' \
+  -d "{\"type\":\"UNLOCKED\",\"content\":\"e2e：支付成功但课程未解锁，请核实授权\",\"courseId\":\"$BUY_COURSE\",\"orderId\":\"$OID\"}")
+assert_eq "提交工单" "$(json_field '.code' "$tk")" "200"
+TK_ID=$(json_field '.data.id' "$tk")
+TK_NO=$(json_field '.data.ticketNo' "$tk")
+assert_eq "工单初始状态 OPEN" "$(json_field '.data.status' "$tk")" "OPEN"
+assert_eq "工单类型文案" "$(json_field '.data.typeText' "$tk")" "课程未解锁"
+[[ "$TK_NO" == AS* ]] && ok "工单号 AS 前缀（$TK_NO）" || bad "工单号异常（$TK_NO）"
+
+# 退款类工单被拒（§8.6 不支持退款；间隔 6s 避开防重提交窗口，验证类型校验本身）
+sleep 6
+btk=$(http -X POST "$BASE/api/after-sales" "${AUTH[@]}" -H 'Content-Type: application/json' \
+  -d '{"type":"REFUND","content":"申请退款"}')
+[ "$(json_field '.code' "$btk")" != "200" ] && ok "退款类工单被拒（无退款入口）" \
+  || bad "退款类工单应被拒（实际 code=$(json_field '.code' "$btk")）"
+
+# 学员侧：我的工单列表 + 详情
+tks=$(http "$BASE/api/after-sales/list?pageNum=1&pageSize=50" "${AUTH[@]}")
+assert_eq "我的工单分页" "$(json_field '.code' "$tks")" "200"
+TK_IN=$(jq -r --arg id "$TK_ID" '([.data.rows[]? | select((.id|tostring) == $id)] | length) > 0' <<<"$tks")
+assert_eq "新工单在列表中" "$TK_IN" "true"
+tkd=$(http "$BASE/api/after-sales/$TK_ID" "${AUTH[@]}")
+assert_eq "工单详情" "$(json_field '.code' "$tkd")" "200"
+assert_eq "详情状态 OPEN" "$(json_field '.data.status' "$tkd")" "OPEN"
+
+# 越权/不存在：学员查看非本人工单被拒
+otk=$(http "$BASE/api/after-sales/999999" "${AUTH[@]}")
+[ "$(json_field '.code' "$otk")" != "200" ] && ok "不存在工单不可见" || bad "不存在工单应被拒"
+
+# 管理端：按工单号检索 + 处理闭环（FR-AO04/05，状态机校验）
+alist=$(http "$BASE/quiz/afterSales/list?ticketNo=$TK_NO" -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID")
+assert_eq "管理端按工单号检索" "$(json_field '.code' "$alist")" "200"
+ADM_HAS=$(jq -r --arg no "$TK_NO" '([.data.rows[]? | select(.ticketNo == $no)] | length) > 0' <<<"$alist")
+assert_eq "管理端找到工单" "$ADM_HAS" "true"
+p1=$(http -X POST "$BASE/quiz/afterSales/$TK_ID/process" -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID" \
+  -H 'Content-Type: application/json' -d '{"action":"PROCESSING","reply":"已受理，正在核实支付与授权记录"}')
+assert_eq "工单受理 OPEN→PROCESSING" "$(json_field '.code' "$p1")" "200"
+p2=$(http -X POST "$BASE/quiz/afterSales/$TK_ID/process" -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID" \
+  -H 'Content-Type: application/json' -d '{"action":"PROCESSING","reply":"重复受理应被拒绝"}')
+[ "$(json_field '.code' "$p2")" != "200" ] && ok "处理中工单重复受理被拒" || bad "重复受理应被拒"
+p3=$(http -X POST "$BASE/quiz/afterSales/$TK_ID/process" -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID" \
+  -H 'Content-Type: application/json' -d '{"action":"RESOLVED","reply":"已补发课程授权，请刷新我的课程查看"}')
+assert_eq "工单解决 PROCESSING→RESOLVED" "$(json_field '.code' "$p3")" "200"
+p4=$(http -X POST "$BASE/quiz/afterSales/$TK_ID/process" -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID" \
+  -H 'Content-Type: application/json' -d '{"action":"RESOLVED","reply":"完结后不应再处理"}')
+[ "$(json_field '.code' "$p4")" != "200" ] && ok "已完结工单不可再处理" || bad "完结工单再处理应被拒"
+
+# 学员侧看到客服回复与最终状态（FR-I13 客服回复）
+tkd2=$(http "$BASE/api/after-sales/$TK_ID" "${AUTH[@]}")
+assert_eq "学员侧状态已解决" "$(json_field '.data.status' "$tkd2")" "RESOLVED"
+assert_eq "学员侧状态文案" "$(json_field '.data.statusText' "$tkd2")" "已解决"
+assert_eq "学员侧可见客服回复" "$(json_field '.data.reply' "$tkd2")" "已补发课程授权，请刷新我的课程查看"
+
+echo "== 13. 鉴权与登出 =="
 nouser=$(http "$BASE/api/stats/today")
 assert_eq "未登录访问统计返回 401" "$(json_field '.code' "$nouser")" "401"
 logout=$(http -X POST "$BASE/api/auth/logout" "${AUTH[@]}")

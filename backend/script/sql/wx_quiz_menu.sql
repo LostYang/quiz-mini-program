@@ -56,6 +56,8 @@ insert into sys_menu values(1761500000000000074, '回收授权', 176150000000000
 insert into sys_menu values(1761500000000000075, '订单管理', 1761500000000000061, 3, 'order', null, 'quiz/order/index', 'N', 'Y', 'C', '0', '0', 'quiz:order:list', 'shopping', '', '', 103, 1, sysdate(), null, null, '订单列表与详情（需求 7.8 FR-AO01~11，无退款入口）');
 -- 售后工单（规划）
 insert into sys_menu values(1761500000000000076, '售后工单', 1761500000000000061, 4, 'afterSales', null, 'quiz/afterSales/index', 'N', 'Y', 'C', '0', '0', 'quiz:afterSales:list', 'message', '', '', 103, 1, sysdate(), null, null, '售后工单处理（需求 7.8 FR-AO04~05，不退款）');
+insert into sys_menu values(1761500000000000077, '工单查询', 1761500000000000076, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:afterSales:query', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000078, '工单处理', 1761500000000000076, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:afterSales:process', '#', '', '', 103, 1, sysdate(), null, null, '技术修复/补发授权/内容更正，不退款');
 
 -- 六、兑换码
 insert into sys_menu values(1761500000000000081, '兑换码', 1761500000000000001, 5, 'redeem', null, '', 'N', 'Y', 'M', '0', '0', '', 'money', '', '', 103, 1, sysdate(), null, null, '兑换码批次与明细（需求 7.9）');

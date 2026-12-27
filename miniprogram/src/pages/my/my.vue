@@ -63,6 +63,15 @@ function goRedeem() {
   uni.navigateTo({ url: '/pages/redeem/redeem' })
 }
 
+// 售后工单（FR-I13）
+function goAfterSales() {
+  if (!logged.value) {
+    goLogin()
+    return
+  }
+  uni.navigateTo({ url: '/pages/my/after-sales' })
+}
+
 function handleLogout() {
   uni.showModal({
     title: '提示',
@@ -138,6 +147,11 @@ function handleLogout() {
       <view class="menu-item" @tap="goRedeem">
         <view class="menu-icon">🎟️</view>
         <view class="menu-text">兑换码开课</view>
+        <view class="arrow">›</view>
+      </view>
+      <view class="menu-item" @tap="goAfterSales">
+        <view class="menu-icon">🛠️</view>
+        <view class="menu-text">售后工单</view>
         <view class="arrow">›</view>
       </view>
       <button class="menu-item contact" open-type="contact">
