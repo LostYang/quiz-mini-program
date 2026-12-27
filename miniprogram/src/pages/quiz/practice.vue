@@ -45,7 +45,8 @@ const MODE_NAMES = {
   CHAPTER: '章节练习',
   RANDOM: '随机练习',
   WRONG: '错题重练',
-  FAVORITE: '收藏练习'
+  FAVORITE: '收藏练习',
+  DAILY: '每日一练'
 }
 function modeName(m) {
   return MODE_NAMES[m] || '练习'

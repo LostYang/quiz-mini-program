@@ -33,7 +33,7 @@ public class AppPracticeStartBo implements Serializable {
     private Long chapterId;
 
     /**
-     * 练习模式：SEQUENCE 顺序 / RANDOM 随机 / CHAPTER 章节 / WRONG 错题重练 / FAVORITE 收藏练习
+     * 练习模式：SEQUENCE 顺序 / RANDOM 随机 / CHAPTER 章节 / WRONG 错题重练 / FAVORITE 收藏练习 / DAILY 每日一练
      */
     @NotBlank(message = "练习模式不能为空")
     private String mode;

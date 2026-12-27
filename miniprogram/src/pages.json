@@ -13,6 +13,10 @@
       "style": { "navigationBarTitleText": "课程详情" }
     },
     {
+      "path": "pages/notice/detail",
+      "style": { "navigationBarTitleText": "公告详情" }
+    },
+    {
       "path": "pages/course/video",
       "style": {
         "navigationBarTitleText": "课时学习",

@@ -9,6 +9,7 @@ import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.redis.utils.RedisUtils;
 import org.dromara.quiz.domain.Course;
 import org.dromara.quiz.domain.CourseBank;
+import org.dromara.quiz.domain.DailyChallenge;
 import org.dromara.quiz.domain.Favorite;
 import org.dromara.quiz.domain.PracticeAnswer;
 import org.dromara.quiz.domain.PracticeSession;
@@ -26,6 +27,7 @@ import org.dromara.quiz.domain.vo.AppQuestionVo;
 import org.dromara.quiz.mapper.CourseBankMapper;
 import org.dromara.quiz.mapper.CourseMapper;
 import org.dromara.quiz.mapper.ChapterMapper;
+import org.dromara.quiz.mapper.DailyChallengeMapper;
 import org.dromara.quiz.mapper.FavoriteMapper;
 import org.dromara.quiz.mapper.PracticeAnswerMapper;
 import org.dromara.quiz.mapper.PracticeSessionMapper;
@@ -39,6 +41,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -76,6 +79,7 @@ public class AppPracticeServiceImpl implements IAppPracticeService {
 
     private final CourseMapper courseMapper;
     private final CourseBankMapper courseBankMapper;
+    private final DailyChallengeMapper dailyChallengeMapper;
     private final QuestionMapper questionMapper;
     private final ChapterMapper chapterMapper;
     private final PracticeSessionMapper sessionMapper;
@@ -128,8 +132,8 @@ public class AppPracticeServiceImpl implements IAppPracticeService {
         if (course == null || !"ON".equals(course.getStatus())) {
             throw new ServiceException("课程不存在或已下架");
         }
-        // 授权校验：未开通仅允许试做 trial_question_count 题
-        if (!enrollmentService.isActive(userId, bo.getCourseId())) {
+        // 授权校验：未开通仅允许试做 trial_question_count 题（每日一练为免费引流，题组不截断）
+        if (!"DAILY".equals(bo.getMode()) && !enrollmentService.isActive(userId, bo.getCourseId())) {
             int trial = course.getTrialQuestionCount() == null ? 0 : course.getTrialQuestionCount();
             if (trial <= 0) {
                 throw new ServiceException("请先开通课程后再练习");
@@ -314,6 +318,7 @@ public class AppPracticeServiceImpl implements IAppPracticeService {
             case "RANDOM" -> resolveRandom(bo, bankIds);
             case "WRONG" -> resolveFromWrongBook(userId, bo, bankIds);
             case "FAVORITE" -> resolveFromFavorite(userId, bo, bankIds);
+            case "DAILY" -> resolveFromDailyChallenge(bo, bankIds);
             default -> throw new ServiceException("不支持的练习模式：" + bo.getMode());
         };
     }
@@ -372,6 +377,22 @@ public class AppPracticeServiceImpl implements IAppPracticeService {
             .eq(Favorite::getUserId, userId)
             .orderByDesc(Favorite::getCreatedAt));
         return filterAvailable(favorites.stream().map(Favorite::getQuestionId).toList(), bankIds, bo.getCount());
+    }
+
+    /**
+     * 每日一练：运营配置的当日固定题组（引流功能，不做授权截断）
+     */
+    private List<Long> resolveFromDailyChallenge(AppPracticeStartBo bo, List<Long> bankIds) {
+        DailyChallenge challenge = dailyChallengeMapper.selectOne(Wrappers.lambdaQuery(DailyChallenge.class)
+            .eq(DailyChallenge::getChallengeDate, LocalDate.now())
+            .eq(DailyChallenge::getCourseId, bo.getCourseId())
+            .last("limit 1"));
+        if (challenge == null) {
+            throw new ServiceException("今日暂无该课程的每日一练");
+        }
+        List<Long> ids = JsonUtils.parseArray(challenge.getQuestionIds(), Long.class);
+        // 题目仍须在课程绑定题库内在架（运营改绑题库/下架题目后自动过滤）
+        return filterAvailable(ids, bankIds, null);
     }
 
     /**

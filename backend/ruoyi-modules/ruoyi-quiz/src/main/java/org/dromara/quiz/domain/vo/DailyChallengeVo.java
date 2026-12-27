@@ -50,4 +50,9 @@ public class DailyChallengeVo implements Serializable {
      * 课程名称（关联查询填充）
      */
     private String courseName;
+
+    /**
+     * 题目数量（解析 questionIds 动态填充，学员端展示用）
+     */
+    private Integer questionCount;
 }
