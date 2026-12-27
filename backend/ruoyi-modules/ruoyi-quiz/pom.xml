@@ -58,6 +58,13 @@
             <groupId>org.dromara</groupId>
             <artifactId>ruoyi-common-excel</artifactId>
         </dependency>
+
+        <!-- MinIO 视频存储（私有桶 + 播放签名 URL；区别于 common-oss 的系统配置表体系） -->
+        <dependency>
+            <groupId>io.minio</groupId>
+            <artifactId>minio</artifactId>
+            <version>8.5.12</version>
+        </dependency>
     </dependencies>
 
 </project>

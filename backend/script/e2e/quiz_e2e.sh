@@ -14,6 +14,9 @@ CLIENT_ID="e5cd7e4891bf95d1d19206ce24a7b32e"
 FREE_COURSE="8800000000000000901"
 PAID_COURSE="2136864912828235778"
 BLUEPRINT="8800000000000003001"
+VIDEO_FILE="${VIDEO_FILE:-/tmp/test-video.mp4}"
+TRIAL_VIDEO="8800000000000000211"
+LOCKED_VIDEO="8800000000000000212"
 
 PASS=0
 FAIL=0
@@ -275,7 +278,78 @@ assert_eq "列表渠道文案「微信虚拟支付」" "$(json_field '.data.rows
 ad=$(http "$BASE/api/course/$BUY_COURSE" "${AUTH[@]}")
 assert_eq "购买后课程已授权" "$(json_field '.data.authorized' "$ad")" "true"
 
-echo "== 11. 鉴权与登出 =="
+echo "== 11. 视频播放闭环（FR-V06/V07/V08/V14/V15/V16，MinIO 签名 URL） =="
+# 测试视频不存在则自动下载（1MB 公开测试片源）
+[ -f "$VIDEO_FILE" ] || curl -sL -m 60 -x "${HTTP_PROXY:-http://127.0.0.1:18080}" -o "$VIDEO_FILE" \
+  https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4
+
+# 管理端上传视频到 MinIO 私有桶
+up=$(http -X POST "$BASE/quiz/video/upload" -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID" \
+  -F "file=@$VIDEO_FILE;type=video/mp4")
+assert_eq "管理端视频上传 MinIO" "$(json_field '.code' "$up")" "200"
+OBJECT_KEY=$(json_field '.data' "$up")
+[[ "$OBJECT_KEY" == video/* ]] && ok "返回 objectKey（$OBJECT_KEY）" || bad "objectKey 异常（$OBJECT_KEY）"
+
+# 复用或新增 e2e 课时（重复运行不堆积课时，仅替换视频地址）
+vl=$(http "$BASE/quiz/video/list?courseId=$PAID_COURSE&title=e2eMinIO课时" \
+  -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID")
+VID=$(jq -r 'first(.data.rows[]? | .id) // empty' <<<"$vl")
+if [ -n "$VID" ]; then
+  vb=$(http -X PUT "$BASE/quiz/video" -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID" \
+    -H 'Content-Type: application/json' \
+    -d "{\"id\":$VID,\"courseId\":$PAID_COURSE,\"chapterId\":8800000000000000201,\"title\":\"e2eMinIO课时\",\"duration\":10,\"fileUrl\":\"$OBJECT_KEY\",\"sort\":99}")
+  assert_eq "更新 e2e 课时视频地址" "$(json_field '.code' "$vb")" "200"
+else
+  vb=$(http -X POST "$BASE/quiz/video" -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID" \
+    -H 'Content-Type: application/json' \
+    -d "{\"courseId\":$PAID_COURSE,\"chapterId\":8800000000000000201,\"title\":\"e2eMinIO课时\",\"duration\":10,\"fileUrl\":\"$OBJECT_KEY\",\"sort\":99}")
+  assert_eq "新增 e2e 课时" "$(json_field '.code' "$vb")" "200"
+  VID=$(http "$BASE/quiz/video/list?courseId=$PAID_COURSE&title=e2eMinIO课时" \
+    -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID" | jq -r 'first(.data.rows[]? | .id)')
+fi
+
+# 学员已拥有收费课（§7 兑换）→ play-auth 返回签名 URL
+pa=$(http -X POST "$BASE/api/videos/$VID/play-auth" "${AUTH[@]}")
+assert_eq "播放鉴权（已授权课时）" "$(json_field '.code' "$pa")" "200"
+assert_eq "签名有效期 7200 秒" "$(json_field '.data.expiresInSeconds' "$pa")" "7200"
+PLAY_URL=$(json_field '.data.playUrl' "$pa")
+[[ "$PLAY_URL" == *X-Amz-Signature* ]] && ok "返回 MinIO 签名 URL" || bad "签名 URL 异常（$PLAY_URL）"
+signed_code=$(curl -s -o /dev/null -w '%{http_code}' "$PLAY_URL")
+assert_eq "签名 URL 可下载视频" "$signed_code" "200"
+raw_code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:9100/quiz-video/$OBJECT_KEY")
+assert_eq "裸访问私有对象被拒（403）" "$raw_code" "403"
+
+# 断点续看：基线 → 两次上报（各 +15s）→ 查询与 play-auth 返回断点
+pg0=$(http "$BASE/api/videos/$VID/progress" "${AUTH[@]}")
+W0=$(json_field '.data.watchedSeconds // 0' "$pg0")
+r1=$(http -X POST "$BASE/api/videos/$VID/progress" "${AUTH[@]}" -H 'Content-Type: application/json' \
+  -d '{"positionSeconds":5,"watchedDeltaSeconds":15}')
+assert_eq "进度上报断点=5" "$(json_field '.data.lastPositionSeconds' "$r1")" "5"
+r2=$(http -X POST "$BASE/api/videos/$VID/progress" "${AUTH[@]}" -H 'Content-Type: application/json' \
+  -d '{"positionSeconds":8,"watchedDeltaSeconds":15}')
+assert_eq "有效观看累计 +30" "$(json_field '.data.watchedSeconds' "$r2")" "$((W0 + 30))"
+assert_eq "观看 ≥90% 判课时完成" "$(json_field '.data.completed' "$r2")" "1"
+pg1=$(http "$BASE/api/videos/$VID/progress" "${AUTH[@]}")
+assert_eq "断点位置已保存=8" "$(json_field '.data.lastPositionSeconds' "$pg1")" "8"
+pa2=$(http -X POST "$BASE/api/videos/$VID/play-auth" "${AUTH[@]}")
+assert_eq "play-auth 返回断点=8" "$(json_field '.data.lastPositionSeconds' "$pa2")" "8"
+
+# 目录携带学习进度（FR-V08）
+ch=$(http "$BASE/api/course/$PAID_COURSE/chapters" "${AUTH[@]}")
+CH_W=$(jq -r --arg v "$VID" '[.data[] | .videos[] | select((.id|tostring)==$v)] | first | .watchedSeconds' <<<"$ch")
+assert_eq "目录课时进度一致" "$CH_W" "$((W0 + 30))"
+
+# 试看：游客可播放试看课时（外链直出），非试看拒绝；未登录上报 401
+tp=$(http -X POST "$BASE/api/videos/$TRIAL_VIDEO/play-auth")
+assert_eq "游客试看鉴权" "$(json_field '.code' "$tp")" "200"
+assert_eq "试看标记 trial=true" "$(json_field '.data.trial' "$tp")" "true"
+assert_eq "试看外链直出" "$(json_field '.data.playUrl' "$tp")" "https://media.w3.org/2010/05/sintel/trailer.mp4"
+lp=$(http -X POST "$BASE/api/videos/$LOCKED_VIDEO/play-auth")
+assert_eq "游客非试看课时拒绝" "$(json_field '.code' "$lp")" "500"
+np=$(http -X POST "$BASE/api/videos/$VID/progress" -H 'Content-Type: application/json' -d '{"positionSeconds":1}')
+assert_eq "未登录上报返回 401" "$(json_field '.code' "$np")" "401"
+
+echo "== 12. 鉴权与登出 =="
 nouser=$(http "$BASE/api/stats/today")
 assert_eq "未登录访问统计返回 401" "$(json_field '.code' "$nouser")" "401"
 logout=$(http -X POST "$BASE/api/auth/logout" "${AUTH[@]}")

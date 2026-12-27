@@ -406,3 +406,13 @@ quiz:
     mock-enabled: true
     # 待支付订单超时关单阈值（分钟），下单/查询订单时惰性关闭
     pending-timeout-minutes: 30
+  minio:
+    # 视频存储：自建 MinIO 私有桶 + 播放鉴权签名 URL（Q-03 已确认方案）
+    endpoint: http://127.0.0.1:9100
+    access-key: minioadmin
+    secret-key: minioadmin123
+    bucket: quiz-video
+    # 播放签名 URL 有效期（分钟），过期即失效（FR-V16 防盗链）
+    presign-expire-minutes: 120
+    # 生产环境对外域名（Nginx 反代 MinIO），如 https://cdn.example.com；不配置则与 endpoint 一致
+    # public-endpoint:

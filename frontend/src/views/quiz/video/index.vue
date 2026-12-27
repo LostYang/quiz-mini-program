@@ -1,27 +1,298 @@
 <template>
-  <div class="p-2 app-container quiz-skeleton-page">
+  <div class="p-2 app-container quiz-video-page">
     <el-card shadow="hover" class="table-panel">
       <template #header>
         <div class="toolbar-shell">
           <div class="table-heading">
             <span class="panel-kicker">Quiz Module</span>
             <h3>视频课程管理</h3>
-            <p>视频上传/转码、章节课时树、任务点、试看与上下架（需求 7.3 FR-AV01~AV18）</p>
+            <p>章节 / 课时 / 试看 / 上下架；视频上传至 MinIO 私有桶，学员端经签名 URL 播放（FR-AV01~AV07）</p>
           </div>
         </div>
       </template>
-      <el-empty :image-size="120" description="页面骨架已就绪，等待后端接口 /quiz/video/** 落地后补全列表与表单。" />
+
+      <!-- 课程与章节选择 -->
+      <el-form :inline="true" class="filter-bar">
+        <el-form-item label="课程">
+          <el-select v-model="query.courseId" filterable placeholder="选择课程" style="width: 280px" @change="handleCourseChange">
+            <el-option v-for="c in courseOptions" :key="c.id" :label="c.name" :value="c.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="章节">
+          <el-select v-model="query.chapterId" clearable placeholder="全部章节" style="width: 220px" @change="loadVideos">
+            <el-option v-for="ch in chapterOptions" :key="ch.id" :label="ch.name" :value="ch.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button v-hasPermi="['quiz:video:add']" :disabled="!query.courseId" @click="chapterVisible = true">新增章节</el-button>
+          <el-button v-hasPermi="['quiz:video:add']" type="primary" :disabled="!query.courseId" @click="openForm()">新增课时</el-button>
+        </el-form-item>
+      </el-form>
+
+      <!-- 课时表格 -->
+      <el-table v-loading="loading" :data="videoList" border>
+        <el-table-column prop="title" label="课时标题" min-width="200" show-overflow-tooltip />
+        <el-table-column label="所属章节" min-width="150">
+          <template #default="{ row }">{{ chapterName(row.chapterId) }}</template>
+        </el-table-column>
+        <el-table-column label="时长" width="90" align="center">
+          <template #default="{ row }">{{ formatDuration(row.duration) }}</template>
+        </el-table-column>
+        <el-table-column label="试看" width="90" align="center">
+          <template #default="{ row }">
+            <el-switch
+              :model-value="row.freeTrial === 1"
+              @change="(v: boolean) => toggleTrial(row, v)"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 'ON' ? 'success' : 'info'">{{ row.status === 'ON' ? '上架' : '下架' }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="视频" min-width="180" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span v-if="row.fileUrl" class="file-key">{{ row.fileUrl }}</span>
+            <el-tag v-else type="warning" size="small">未上传</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="220" fixed="right">
+          <template #default="{ row }">
+            <el-button v-hasPermi="['quiz:video:edit']" link type="primary" @click="openForm(row)">编辑</el-button>
+            <el-button v-hasPermi="['quiz:video:edit']" link :type="row.status === 'ON' ? 'warning' : 'success'" @click="toggleStatus(row)">
+              {{ row.status === 'ON' ? '下架' : '上架' }}
+            </el-button>
+            <el-button v-hasPermi="['quiz:video:remove']" link type="danger" @click="handleDelete(row)">删除</el-button>
+          </template>
+        </el-table-column>
+        <template #empty>
+          <el-empty :image-size="100" :description="query.courseId ? '暂无课时，点击「新增课时」上传视频' : '请先选择课程'" />
+        </template>
+      </el-table>
     </el-card>
+
+    <!-- 新增章节 -->
+    <el-dialog v-model="chapterVisible" title="新增章节" width="420px">
+      <el-form label-width="80px">
+        <el-form-item label="章节名称" required>
+          <el-input v-model="chapterForm.name" maxlength="128" placeholder="如：第一章 安全用电基础" />
+        </el-form-item>
+        <el-form-item label="排序号">
+          <el-input-number v-model="chapterForm.sort" :min="0" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="chapterVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitChapter">确定</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 课时编辑（含 MinIO 上传） -->
+    <el-dialog v-model="formVisible" :title="form.id ? '编辑课时' : '新增课时'" width="560px">
+      <el-form label-width="90px">
+        <el-form-item label="课时标题" required>
+          <el-input v-model="form.title" maxlength="128" />
+        </el-form-item>
+        <el-form-item label="所属章节" required>
+          <el-select v-model="form.chapterId" style="width: 100%">
+            <el-option v-for="ch in chapterOptions" :key="ch.id" :label="ch.name" :value="ch.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="时长（秒）">
+          <el-input-number v-model="form.duration" :min="0" />
+        </el-form-item>
+        <el-form-item label="排序号">
+          <el-input-number v-model="form.sort" :min="0" />
+        </el-form-item>
+        <el-form-item label="免费试看">
+          <el-switch v-model="form.freeTrial" :active-value="1" :inactive-value="0" />
+        </el-form-item>
+        <el-form-item label="视频文件">
+          <div class="upload-box">
+            <el-upload :http-request="handleUpload" :show-file-list="false" accept=".mp4,.mov">
+              <el-button :loading="uploading" type="primary" plain>{{ uploading ? '上传中…' : '上传视频' }}</el-button>
+            </el-upload>
+            <div v-if="form.fileUrl" class="file-key uploaded">已绑定：{{ form.fileUrl }}</div>
+            <div v-else class="upload-tip">支持 mp4 / mov，上传至 MinIO 私有桶，播放需签名鉴权</div>
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="formVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitForm">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup name="QuizVideo" lang="ts">
-// 骨架页面：第一切片仅完成课程/兑换码/授权闭环，
-// 本页面对应后端接口 /quiz/video/** 尚未实现，接口落地后按 course/index.vue 模式补全。
+// 视频课程管理：章节 + 课时 + MinIO 上传（后端 /quiz/video/**）
+import { onMounted, reactive, ref } from 'vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { listCourse } from '@/api/quiz/course';
+import type { CourseVO } from '@/api/quiz/course/types';
+import {
+  addChapter, addVideo, changeVideoStatus, changeVideoTrial, delVideos,
+  listChapter, listVideo, updateVideo, uploadVideo
+} from '@/api/quiz/video';
+import type { ChapterForm, ChapterVO, VideoForm, VideoVO } from '@/api/quiz/video/types';
+
+const courseOptions = ref<CourseVO[]>([]);
+const chapterOptions = ref<ChapterVO[]>([]);
+const videoList = ref<VideoVO[]>([]);
+const loading = ref(false);
+
+const query = reactive<{ courseId?: string; chapterId?: string }>({ courseId: undefined, chapterId: undefined });
+
+const chapterVisible = ref(false);
+const chapterForm = reactive<ChapterForm>({ courseId: '', name: '', sort: 0 });
+
+const formVisible = ref(false);
+const saving = ref(false);
+const uploading = ref(false);
+const form = reactive<VideoForm>({ courseId: '', chapterId: '', title: '', duration: 0, fileUrl: '', freeTrial: 0, sort: 0 });
+
+onMounted(async () => {
+  const res = await listCourse({ pageNum: 1, pageSize: 100 });
+  courseOptions.value = res.data?.rows || [];
+  if (courseOptions.value.length) {
+    query.courseId = courseOptions.value[0].id;
+    await handleCourseChange();
+  }
+});
+
+async function handleCourseChange() {
+  query.chapterId = undefined;
+  await Promise.all([loadChapters(), loadVideos()]);
+}
+
+async function loadChapters() {
+  if (!query.courseId) return;
+  const res = await listChapter(query.courseId);
+  chapterOptions.value = res.data || [];
+}
+
+async function loadVideos() {
+  if (!query.courseId) {
+    videoList.value = [];
+    return;
+  }
+  loading.value = true;
+  try {
+    const res = await listVideo({ courseId: query.courseId, chapterId: query.chapterId, pageNum: 1, pageSize: 100 });
+    videoList.value = res.data?.rows || [];
+  } finally {
+    loading.value = false;
+  }
+}
+
+function chapterName(chapterId: string) {
+  return chapterOptions.value.find((c) => c.id === chapterId)?.name || '-';
+}
+
+function formatDuration(sec: number) {
+  if (!sec) return '0分钟';
+  return `${Math.floor(sec / 60)}分${sec % 60}秒`;
+}
+
+async function submitChapter() {
+  if (!chapterForm.name) {
+    ElMessage.warning('请填写章节名称');
+    return;
+  }
+  chapterForm.courseId = query.courseId!;
+  await addChapter(chapterForm);
+  ElMessage.success('章节已创建');
+  chapterVisible.value = false;
+  chapterForm.name = '';
+  chapterForm.sort = 0;
+  await loadChapters();
+}
+
+function openForm(row?: VideoVO) {
+  Object.assign(form, row
+    ? { id: row.id, courseId: row.courseId, chapterId: row.chapterId, title: row.title, duration: row.duration, fileUrl: row.fileUrl, freeTrial: row.freeTrial, sort: row.sort, status: row.status }
+    : { id: undefined, courseId: query.courseId, chapterId: query.chapterId || chapterOptions.value[0]?.id, title: '', duration: 0, fileUrl: '', freeTrial: 0, sort: 0, status: 'ON' });
+  formVisible.value = true;
+}
+
+async function handleUpload({ file }: { file: File }) {
+  uploading.value = true;
+  try {
+    const res = await uploadVideo(file);
+    form.fileUrl = res.data;
+    ElMessage.success('视频已上传至 MinIO');
+  } finally {
+    uploading.value = false;
+  }
+}
+
+async function submitForm() {
+  if (!form.title || !form.chapterId) {
+    ElMessage.warning('请填写标题并选择章节');
+    return;
+  }
+  saving.value = true;
+  try {
+    if (form.id) {
+      await updateVideo(form);
+    } else {
+      await addVideo(form);
+    }
+    ElMessage.success('已保存');
+    formVisible.value = false;
+    await loadVideos();
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function toggleStatus(row: VideoVO) {
+  await changeVideoStatus(row.id, row.status === 'ON' ? 'OFF' : 'ON');
+  await loadVideos();
+}
+
+async function toggleTrial(row: VideoVO, value: boolean) {
+  await changeVideoTrial(row.id, value ? 1 : 0);
+  await loadVideos();
+}
+
+async function handleDelete(row: VideoVO) {
+  await ElMessageBox.confirm(`确认删除课时「${row.title}」？`, '提示', { type: 'warning' });
+  await delVideos(row.id);
+  ElMessage.success('已删除');
+  await loadVideos();
+}
 </script>
 
 <style lang="scss" scoped>
 @use '@/assets/styles/components/page-shell' as pageShell;
 
 @include pageShell.table-crud-page;
+
+.filter-bar {
+  margin-bottom: 12px;
+}
+
+.file-key {
+  font-size: 12px;
+  color: #909399;
+  word-break: break-all;
+}
+
+.upload-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .uploaded {
+    color: #67c23a;
+  }
+
+  .upload-tip {
+    font-size: 12px;
+    color: #909399;
+  }
+}
 </style>

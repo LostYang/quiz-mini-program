@@ -14,6 +14,7 @@ import org.dromara.quiz.domain.CourseBank;
 import org.dromara.quiz.domain.CourseEnrollment;
 import org.dromara.quiz.domain.CourseVideo;
 import org.dromara.quiz.domain.CourseVideoChapter;
+import org.dromara.quiz.domain.LearningProgress;
 import org.dromara.quiz.domain.TrainingProject;
 import org.dromara.quiz.domain.WorkType;
 import org.dromara.quiz.domain.vo.AppCourseVideoVo;
@@ -27,6 +28,7 @@ import org.dromara.quiz.mapper.CourseEnrollmentMapper;
 import org.dromara.quiz.mapper.CourseMapper;
 import org.dromara.quiz.mapper.CourseVideoChapterMapper;
 import org.dromara.quiz.mapper.CourseVideoMapper;
+import org.dromara.quiz.mapper.LearningProgressMapper;
 import org.dromara.quiz.mapper.TrainingProjectMapper;
 import org.dromara.quiz.mapper.WorkTypeMapper;
 import org.dromara.quiz.service.IAppCourseService;
@@ -53,6 +55,7 @@ public class AppCourseServiceImpl implements IAppCourseService {
     private final CourseBankMapper courseBankMapper;
     private final CourseVideoChapterMapper chapterMapper;
     private final CourseVideoMapper videoMapper;
+    private final LearningProgressMapper learningProgressMapper;
     private final IEnrollmentService enrollmentService;
 
     @Override
@@ -157,33 +160,45 @@ public class AppCourseServiceImpl implements IAppCourseService {
                     .orderByAsc(CourseVideo::getId))
             .stream()
             .collect(Collectors.groupingBy(CourseVideo::getChapterId, LinkedHashMap::new, Collectors.toList()));
+        // 学员学习进度（断点/已看时长/完成标记），目录一次性填充（FR-V06/V08）
+        Map<Long, LearningProgress> progressMap = Map.of();
+        if (userId != null) {
+            Set<Long> videoIds = videosByChapter.values().stream()
+                .flatMap(List::stream).map(CourseVideo::getId).collect(Collectors.toSet());
+            if (!videoIds.isEmpty()) {
+                progressMap = learningProgressMapper.selectList(Wrappers.lambdaQuery(LearningProgress.class)
+                        .eq(LearningProgress::getUserId, userId)
+                        .in(LearningProgress::getVideoId, videoIds))
+                    .stream().collect(Collectors.toMap(LearningProgress::getVideoId, p -> p));
+            }
+        }
+        Map<Long, LearningProgress> pm = progressMap;
         return chapters.stream().map(ch -> {
             CourseChapterVo vo = new CourseChapterVo();
             vo.setId(ch.getId());
             vo.setName(ch.getName());
             vo.setSort(ch.getSort());
             vo.setVideos(videosByChapter.getOrDefault(ch.getId(), List.of()).stream()
-                .map(v -> toVideoVo(v, authorized)).toList());
+                .map(v -> toVideoVo(v, authorized, pm.get(v.getId()))).toList());
             return vo;
         }).toList();
     }
 
     /**
-     * 课时视图转换（播放地址按授权控制：已授权或试看课时可播放，其余不下发地址）
+     * 课时视图转换：playable 按授权/试看控制；播放地址不下发（统一走 play-auth 签名）；
+     * 附带学员学习进度（未登录或无记录时进度字段为 0）
      */
-    private AppCourseVideoVo toVideoVo(CourseVideo video, boolean authorized) {
+    private AppCourseVideoVo toVideoVo(CourseVideo video, boolean authorized, LearningProgress lp) {
         AppCourseVideoVo vo = new AppCourseVideoVo();
         vo.setId(video.getId());
         vo.setChapterId(video.getChapterId());
         vo.setTitle(video.getTitle());
         vo.setDuration(video.getDuration());
         vo.setFreeTrial(video.getFreeTrial());
-        boolean playable = authorized || Integer.valueOf(1).equals(video.getFreeTrial());
-        vo.setPlayable(playable);
-        if (playable) {
-            // 优先 HLS 转码地址，回退原始地址（生产环境建议替换为防盗链临时地址）
-            vo.setPlayUrl(StrUtil.blankToDefault(video.getHlsUrl(), video.getFileUrl()));
-        }
+        vo.setPlayable(authorized || Integer.valueOf(1).equals(video.getFreeTrial()));
+        vo.setLastPositionSeconds(lp == null ? 0 : lp.getLastPositionSeconds());
+        vo.setWatchedSeconds(lp == null ? 0 : lp.getWatchedSeconds());
+        vo.setCompleted(lp == null ? 0 : lp.getCompleted());
         return vo;
     }
 

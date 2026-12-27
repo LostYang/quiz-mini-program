@@ -23,6 +23,7 @@ import org.dromara.quiz.domain.vo.CourseVideoVo;
 import org.dromara.quiz.mapper.CourseMapper;
 import org.dromara.quiz.mapper.CourseVideoChapterMapper;
 import org.dromara.quiz.mapper.CourseVideoMapper;
+import org.dromara.quiz.service.VideoStorageService;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Arrays;
 import java.util.List;
@@ -53,6 +55,7 @@ public class VideoController extends BaseController {
     private final CourseVideoChapterMapper chapterMapper;
     private final CourseVideoMapper videoMapper;
     private final CourseMapper courseMapper;
+    private final VideoStorageService videoStorageService;
 
     /**
      * 章节列表（不分页，按课程查询）
@@ -234,6 +237,20 @@ public class VideoController extends BaseController {
             .distinct()
             .forEach(this::recalcCourseStats);
         return R.ok();
+    }
+
+    /**
+     * 上传视频文件到 MinIO 私有桶，返回 objectKey（写入课时 file_url）
+     * <p>
+     * 前端流程：先调本接口上传 → 拿到 objectKey → 新增/修改课时时提交 fileUrl=objectKey。
+     * 桶为私有，学员播放必须经 /api/videos/{id}/play-auth 签名（FR-V15/V16）。
+     */
+    @SaCheckPermission("quiz:video:add")
+    @Log(title = "视频课时管理", businessType = BusinessType.INSERT)
+    @PostMapping("/upload")
+    public R<String> upload(@RequestParam("file") MultipartFile file) {
+        // 用两参重载：单参 R.ok(String) 会把 objectKey 当作 msg 序列化（Java 重载优先非泛型方法）
+        return R.ok("上传成功", videoStorageService.upload(file));
     }
 
     /**

@@ -8,10 +8,10 @@ import java.io.Serializable;
 /**
  * 学员端课时视图（GET /api/course/{id}/chapters 目录树叶子）
  * <p>
- * 与管理端 CourseVideoVo（完整字段、@AutoMapper 实体映射）隔离：
- * 本 VO 仅为学员端目录展示，播放地址按授权控制——已获授权（或试看课时）
- * playable=true 并下发地址，其余 playable=false 且不下发地址
- * （生产环境建议进一步替换为防盗链临时地址）。
+ * 与管理端 CourseVideoVo（完整字段、@AutoMapper 实体映射）隔离。
+ * 播放地址不在目录下发：playable 仅表示当前学员可播放（已授权或试看），
+ * 实际播放地址统一走 POST /api/videos/{id}/play-auth 签发短时签名 URL（FR-V15/V16）。
+ * 进度字段用于目录展示观看百分比与已看完标记（FR-V08）。
  */
 @Data
 public class AppCourseVideoVo implements Serializable {
@@ -50,7 +50,17 @@ public class AppCourseVideoVo implements Serializable {
     private Boolean playable;
 
     /**
-     * 播放地址（不可播放时为 null；优先 HLS 转码地址，回退原始地址）
+     * 断点位置（秒，未登录或无记录为 0）
      */
-    private String playUrl;
+    private Integer lastPositionSeconds;
+
+    /**
+     * 已观看有效时长（秒）
+     */
+    private Integer watchedSeconds;
+
+    /**
+     * 是否已看完（≥90%）：0 否 / 1 是
+     */
+    private Integer completed;
 }

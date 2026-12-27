@@ -136,16 +136,10 @@ const questionTotal = computed(() =>
 )
 
 function tapVideo(video) {
-  if (video.playable && video.playUrl) {
-    const isTrial = video.freeTrial === 1 ? 1 : 0
+  if (video.playable) {
+    // 播放地址不在目录下发：播放页自行调 play-auth 获取签名 URL（FR-V15）
     uni.navigateTo({
-      url:
-        '/pages/course/video?title=' +
-        encodeURIComponent(video.title) +
-        '&url=' +
-        encodeURIComponent(video.playUrl) +
-        '&trial=' +
-        isTrial
+      url: `/pages/course/video?id=${video.id}&courseId=${courseId.value}`
     })
     return
   }
@@ -157,16 +151,21 @@ function tapVideo(video) {
   uni.showToast({ title: '本课时需开通课程后学习', icon: 'none' })
 }
 
-// 开始学习：跳到第一个可播放课时
+// 开始学习：跳到第一个可播放课时（优先上次未看完的）
 function startStudy() {
-  for (const ch of chapters.value) {
-    const first = (ch.videos || []).find((v) => v.playable && v.playUrl)
-    if (first) {
-      tapVideo(first)
-      return
-    }
+  const all = chapters.value.flatMap((ch) => ch.videos || []).filter((v) => v.playable)
+  const target = all.find((v) => v.completed !== 1 && (v.lastPositionSeconds || 0) > 0) || all[0]
+  if (target) {
+    tapVideo(target)
+    return
   }
   uni.showToast({ title: '暂无可播放课时', icon: 'none' })
+}
+
+// 课时观看百分比（FR-V08）：按有效观看时长 / 总时长
+function watchPercent(v) {
+  if (!v.duration) return 0
+  return Math.min(100, Math.round(((v.watchedSeconds || 0) / v.duration) * 100))
 }
 
 // ---- 做题入口 ----
@@ -333,6 +332,8 @@ function ruleLabel(r) {
               <view class="video-index">{{ ci + 1 }}-{{ vi + 1 }}</view>
               <view class="video-title">{{ v.title }}</view>
               <view v-if="v.freeTrial === 1 && !authorized" class="video-tag">试看</view>
+              <view v-if="v.completed === 1" class="video-done">✓ 已看完</view>
+              <view v-else-if="(v.watchedSeconds || 0) > 0" class="video-progress">{{ watchPercent(v) }}%</view>
               <view class="video-duration">{{ Math.max(1, Math.round((v.duration || 0) / 60)) }}分钟</view>
               <view class="video-state" :class="{ lock: !v.playable }">{{ v.playable ? '▶' : '🔒' }}</view>
             </view>
@@ -685,6 +686,18 @@ function ruleLabel(r) {
   font-size: 20rpx;
   padding: 2rpx 10rpx;
   border-radius: 999rpx;
+  margin: 0 12rpx;
+}
+
+.video-done {
+  color: #17b26a;
+  font-size: 20rpx;
+  margin: 0 12rpx;
+}
+
+.video-progress {
+  color: #2f6bff;
+  font-size: 20rpx;
   margin: 0 12rpx;
 }
 
