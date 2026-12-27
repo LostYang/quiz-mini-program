@@ -110,3 +110,13 @@ insert into sys_menu values(1761500000000000135, '学员查询', 176150000000000
 insert into sys_menu values(1761500000000000136, '学员编辑', 1761500000000000071, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:student:edit', '#', '', '', 103, 1, sysdate(), null, null, '资料维护与账号禁用/启用');
 insert into sys_menu values(1761500000000000137, '考试记录查询', 1761500000000000055, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:examRecord:query', '#', '', '', 103, 1, sysdate(), null, null, '含作答明细查看');
 insert into sys_menu values(1761500000000000138, '考试记录导出', 1761500000000000055, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:examRecord:export', '#', '', '', 103, 1, sysdate(), null, null, '按筛选条件导出成绩 Excel');
+--   批次④：考试蓝图（054）/ 运营内容（101，列表权限由菜单本身携带）
+delete from sys_menu where menu_id between 1761500000000000139 and 1761500000000000146;
+insert into sys_menu values(1761500000000000139, '蓝图查询', 1761500000000000054, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:examBlueprint:query', '#', '', '', 103, 1, sysdate(), null, null, '含详情与组卷预览');
+insert into sys_menu values(1761500000000000140, '蓝图新增', 1761500000000000054, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:examBlueprint:add', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000141, '蓝图修改', 1761500000000000054, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:examBlueprint:edit', '#', '', '', 103, 1, sysdate(), null, null, '含启停，修改自动升版');
+insert into sys_menu values(1761500000000000142, '蓝图删除', 1761500000000000054, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:examBlueprint:remove', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000143, '运营内容查询', 1761500000000000101, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:operation:query', '#', '', '', 103, 1, sysdate(), null, null, '含公告详情');
+insert into sys_menu values(1761500000000000144, '运营内容新增', 1761500000000000101, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:operation:add', '#', '', '', 103, 1, sysdate(), null, null, 'Banner/公告/每日一练');
+insert into sys_menu values(1761500000000000145, '运营内容修改', 1761500000000000101, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:operation:edit', '#', '', '', 103, 1, sysdate(), null, null, '含上下线切换');
+insert into sys_menu values(1761500000000000146, '运营内容删除', 1761500000000000101, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:operation:remove', '#', '', '', 103, 1, sysdate(), null, null, '');
