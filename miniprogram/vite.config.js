@@ -18,6 +18,12 @@ export default defineConfig({
         target: 'http://127.0.0.1:9100',
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/minio-video/, '')
+      },
+      // 头像公开桶（匿名只读）：代理转发本机 MinIO，rewrite 去掉代理前缀、保留 bucket 段
+      '/minio-avatar': {
+        target: 'http://127.0.0.1:9100',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/minio-avatar/, '')
       }
     }
   }

@@ -40,6 +40,17 @@ export async function silentLogin() {
 }
 
 /**
+ * 更新本地学员资料（资料编辑保存后调用）：同步本地存储与内存响应式状态，
+ * 「我的」等页面引用 user 的头像昵称即时刷新
+ */
+export function updateUser(profile) {
+  const current = user.value || getUser() || {}
+  const next = { ...current, ...profile }
+  setUser(next)
+  user.value = next
+}
+
+/**
  * 退出登录：销毁后端会话后清理本地登录态（后端失败也继续清理本地）
  */
 export async function logout() {

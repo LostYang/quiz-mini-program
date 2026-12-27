@@ -46,4 +46,15 @@ public class MinioProperties {
      * 用于生产环境浏览器经 Nginx/域名访问 MinIO；不配置则与 endpoint 一致
      */
     private String publicEndpoint;
+
+    /**
+     * 头像公开 bucket（匿名只读）：头像需长期稳定可访问，不走签名 URL
+     */
+    private String avatarBucket = "quiz-avatar";
+
+    /**
+     * 头像对外访问前缀：纯路径（如 /minio-avatar，同源代理转发 MinIO）或完整域名；
+     * 头像 URL 落库该前缀 + objectKey，小程序端展示时拼接请求 BASE_URL
+     */
+    private String avatarPublicEndpoint = "/minio-avatar";
 }

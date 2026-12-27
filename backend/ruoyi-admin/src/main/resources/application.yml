@@ -430,3 +430,8 @@ quiz:
     # 见 miniprogram/vite.config.js）；生产环境改为 Nginx/CDN 反代 MinIO 的完整域名，
     # 如 https://cdn.example.com/quiz-video；留空则与 endpoint 一致
     public-endpoint: /minio-video
+    # 头像公开桶（匿名只读，长期稳定 URL，不走签名）：学员资料头像上传（FR-A02 资料）
+    avatar-bucket: quiz-avatar
+    # 头像对外访问前缀：纯路径走同源代理（H5 Vite /minio-avatar，小程序拼 BASE_URL）；
+    # 生产改为 Nginx/CDN 反代 MinIO 的完整域名或纯路径
+    avatar-public-endpoint: /minio-avatar

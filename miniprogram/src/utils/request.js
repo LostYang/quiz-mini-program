@@ -126,3 +126,79 @@ function toLogin() {
 
 export const get = (url, data, needLogin) => request({ url, method: 'GET', data, needLogin })
 export const post = (url, data, needLogin) => request({ url, method: 'POST', data, needLogin })
+export const put = (url, data, needLogin) => request({ url, method: 'PUT', data, needLogin })
+
+/**
+ * 文件上传（multipart，带学员 token；401 静默续期后重放）
+ * @param {string} url 接口路径
+ * @param {string} filePath 本地文件路径
+ * @param {string} [name] 文件字段名，默认 file
+ * @returns {Promise<any>} 成功 resolve 业务 data
+ */
+export function upload(url, filePath, name = 'file') {
+  return new Promise((resolve, reject) => {
+    if (!getToken()) {
+      toLogin()
+      reject(new Error('请先登录'))
+      return
+    }
+    doUpload(url, filePath, name, false, resolve, reject)
+  })
+}
+
+function doUpload(url, filePath, name, retried, resolve, reject) {
+  uni.uploadFile({
+    url: BASE_URL + url,
+    filePath,
+    name,
+    header: { Authorization: 'Bearer ' + getToken() },
+    success(res) {
+      let body = {}
+      try {
+        body = res.data ? JSON.parse(res.data) : {}
+      } catch (e) {
+        body = {}
+      }
+      if (res.statusCode === 200 && body.code === 200) {
+        resolve(body.data)
+        return
+      }
+      if (res.statusCode === 401 || body.code === 401) {
+        if (retried) {
+          expireToLogin(body.msg, reject)
+          return
+        }
+        renewSession()
+          .then(() => {
+            doUpload(url, filePath, name, true, resolve, reject)
+          })
+          .catch((e) => {
+            if (e && e.isNetworkError) {
+              reject(new Error('网络异常'))
+              return
+            }
+            expireToLogin(body.msg, reject)
+          })
+        return
+      }
+      uni.showToast({ title: body.msg || '上传失败', icon: 'none' })
+      reject(new Error(body.msg || '上传失败'))
+    },
+    fail() {
+      uni.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
+      reject(new Error('网络异常'))
+    }
+  })
+}
+
+/**
+ * 资源地址绝对化：后端返回的相对路径（如头像 /minio-avatar/..）在 H5 走同源代理、
+ * 小程序端拼接请求 BASE_URL；已是完整 http(s) 地址则原样返回
+ */
+export function resolveUrl(path) {
+  if (!path) return ''
+  if (path.startsWith('http://') || path.startsWith('https://')) {
+    return path
+  }
+  return BASE_URL + path
+}

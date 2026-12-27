@@ -5,6 +5,7 @@ import { onShow } from '@dcloudio/uni-app'
 import { user as userState, isLoggedIn, logout } from '@/store/user'
 import { apiStatsToday } from '@/api/stats'
 import { formatDuration } from '@/utils/format'
+import { resolveUrl } from '@/utils/request'
 
 const logged = ref(false)
 const today = ref(null)
@@ -27,7 +28,18 @@ function loadToday() {
 
 const nickname = computed(() => (userState.value && userState.value.nickname) || '微信用户')
 const avatar = computed(() => (userState.value && userState.value.avatar) || '')
+// 头像可能是后端公开桶相对路径（/minio-avatar/..），小程序端拼 BASE_URL 绝对化
+const avatarUrl = computed(() => (avatar.value ? resolveUrl(avatar.value) : ''))
 const userId = computed(() => (userState.value && userState.value.userId) || '')
+
+// 编辑资料（FR-J01 头像昵称 + FR-A02 手机号绑定）
+function goProfile() {
+  if (!logged.value) {
+    goLogin()
+    return
+  }
+  uni.navigateTo({ url: '/pages/my/profile' })
+}
 
 function goLogin() {
   uni.navigateTo({ url: '/pages/login/login' })
@@ -117,10 +129,10 @@ function handleLogout() {
 
 <template>
   <view class="page">
-    <!-- 学员信息卡 -->
-    <view class="user-card" @tap="logged ? '' : goLogin()">
+    <!-- 学员信息卡（已登录点击进资料编辑：头像/昵称/手机号） -->
+    <view class="user-card" @tap="logged ? goProfile() : goLogin()">
       <view class="avatar">
-        <image v-if="avatar" class="avatar-img" :src="avatar" mode="aspectFill" />
+        <image v-if="avatarUrl" class="avatar-img" :src="avatarUrl" mode="aspectFill" />
         <view v-else class="avatar-holder">学</view>
       </view>
       <view class="user-info">
@@ -128,6 +140,7 @@ function handleLogout() {
         <view class="sub">{{ logged ? 'ID：' + userId : '点击登录后可兑换课程、同步学习记录' }}</view>
       </view>
       <view v-if="!logged" class="login-btn" @tap.stop="goLogin">登录</view>
+      <view v-else class="edit-icon" @tap.stop="goProfile">编辑 ›</view>
     </view>
 
     <!-- 今日概览（登录后展示，点击进入学习统计） -->
@@ -271,6 +284,11 @@ function handleLogout() {
   font-size: 26rpx;
   padding: 10rpx 32rpx;
   border-radius: 999rpx;
+}
+
+.edit-icon {
+  font-size: 24rpx;
+  color: #a0a6b0;
 }
 
 .today-card {
