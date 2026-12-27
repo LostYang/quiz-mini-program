@@ -20,45 +20,99 @@ const BASE_URL = import.meta.env.VITE_BASE_URL || 'http://127.0.0.1:8080'
  * @returns {Promise<any>} 成功 resolve 业务 data（后端 R.data）
  */
 export function request(options) {
-  const { url, method = 'GET', data = {}, needLogin = false } = options
   return new Promise((resolve, reject) => {
     const token = getToken()
-    if (needLogin && !token) {
+    if (options.needLogin && !token) {
       toLogin()
       reject(new Error('请先登录'))
       return
     }
-    uni.request({
-      url: BASE_URL + url,
-      method,
-      data,
-      timeout: 15000,
-      header: Object.assign(
-        { 'Content-Type': 'application/json' },
-        token ? { Authorization: 'Bearer ' + token } : {}
-      ),
-      success(res) {
-        const body = res.data && typeof res.data === 'object' ? res.data : {}
-        if (res.statusCode === 200 && body.code === 200) {
-          resolve(body.data)
+    doRequest(options, false, resolve, reject)
+  })
+}
+
+// 静默重登处理器：由 main.js 注入 store/user 的 loginByWechat（注入式解耦，避免与 store 层循环依赖）
+let silentRelogin = null
+
+export function setSilentRelogin(fn) {
+  silentRelogin = fn
+}
+
+// 静默重登实例：并发 401 共享同一次续期，避免重复登录请求
+let renewing = null
+
+function renewSession() {
+  if (!silentRelogin) {
+    return Promise.reject(new Error('静默重登未注册'))
+  }
+  if (!renewing) {
+    renewing = silentRelogin().finally(() => {
+      renewing = null
+    })
+  }
+  return renewing
+}
+
+/**
+ * 底层请求（FR-A05 登录态续期：401 先静默重登换新会话并重放原请求）
+ * @param {Object} options 请求参数
+ * @param {boolean} retried 是否为续期后的重放（防止二次 401 死循环）
+ */
+function doRequest(options, retried, resolve, reject) {
+  const { url, method = 'GET', data = {} } = options
+  uni.request({
+    url: BASE_URL + url,
+    method,
+    data,
+    timeout: 15000,
+    header: Object.assign(
+      { 'Content-Type': 'application/json' },
+      getToken() ? { Authorization: 'Bearer ' + getToken() } : {}
+    ),
+    success(res) {
+      const body = res.data && typeof res.data === 'object' ? res.data : {}
+      if (res.statusCode === 200 && body.code === 200) {
+        resolve(body.data)
+        return
+      }
+      // 401：会话过期。先静默重登续期并重放原请求；重放仍 401 或续期失败才回登录页
+      if (res.statusCode === 401 || body.code === 401) {
+        if (retried) {
+          expireToLogin(body.msg, reject)
           return
         }
-        // 401：学员未登录/会话过期，清理本地登录态并引导重新登录
-        if (body.code === 401) {
-          clearLogin()
-          uni.showToast({ title: body.msg || '登录已过期', icon: 'none' })
-          toLogin()
-        } else {
-          uni.showToast({ title: body.msg || '请求失败', icon: 'none' })
-        }
-        reject(new Error(body.msg || '请求失败'))
-      },
-      fail() {
-        uni.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
-        reject(new Error('网络异常'))
+        renewSession()
+          .then(() => {
+            doRequest(options, true, resolve, reject)
+          })
+          .catch((e) => {
+            if (e && e.isNetworkError) {
+              // 网络异常导致续期失败：保留登录态，待网络恢复后重试（请求层已提示网络异常）
+              reject(new Error('网络异常'))
+              return
+            }
+            expireToLogin(body.msg, reject)
+          })
+        return
       }
-    })
+      uni.showToast({ title: body.msg || '请求失败', icon: 'none' })
+      reject(new Error(body.msg || '请求失败'))
+    },
+    fail() {
+      const err = new Error('网络异常')
+      err.isNetworkError = true
+      uni.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
+      reject(err)
+    }
   })
+}
+
+// 会话彻底失效：清理本地登录态并回到登录页
+function expireToLogin(msg, reject) {
+  clearLogin()
+  uni.showToast({ title: '登录已过期，请重新登录', icon: 'none' })
+  toLogin()
+  reject(new Error(msg || '登录已过期'))
 }
 
 // 跳转登录页（避免在登录页内重复跳转）
