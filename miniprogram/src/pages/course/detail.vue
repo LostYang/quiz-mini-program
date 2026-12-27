@@ -23,6 +23,11 @@ const activeTab = ref('video')
 const bankLoaded = ref(false)
 const examLoaded = ref(false)
 
+// 购买协议/课程协议/售后规则详情（后台可配置）
+function goAgreement(type) {
+  uni.navigateTo({ url: `/pages/agreement/detail?type=${type}` })
+}
+
 // 题库 Tab 数据
 const lastSession = ref(null)
 const bankChapters = ref([])
@@ -529,8 +534,8 @@ function ruleLabel(r) {
           </view>
           <view class="pay-agree" @tap="agree = !agree">
             <view class="agree-check" :class="{ on: agree }">{{ agree ? '✓' : '' }}</view>
-            <view class="agree-text">
-              我已阅读并同意《购买协议》（虚拟课程开通后不支持退款）
+            <view class="agree-text" @tap="agree = !agree">
+              我已阅读并同意<text class="agree-link" @tap.stop="goAgreement('PURCHASE')">《购买协议》</text>（虚拟课程开通后不支持退款）
             </view>
           </view>
           <view class="pay-btn" :class="{ disabled: !agree || paying }" @tap="confirmPay">
@@ -1134,6 +1139,10 @@ function ruleLabel(r) {
   font-size: 24rpx;
   color: #7a8290;
   line-height: 1.6;
+}
+
+.agree-link {
+  color: #2f6bff;
 }
 
 .pay-btn {

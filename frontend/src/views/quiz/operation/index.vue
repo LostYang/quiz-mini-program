@@ -232,6 +232,89 @@
             @pagination="getDailyList"
           />
         </el-tab-pane>
+
+        <!-- ==================== 协议管理 ==================== -->
+        <el-tab-pane label="协议管理" name="agreement">
+          <el-form :inline="true" class="query-form tab-toolbar">
+            <el-form-item label="状态">
+              <el-select v-model="agreementStatusFilter" placeholder="全部" clearable style="width: 120px" @change="getAgreementList">
+                <el-option label="上线" value="ON" />
+                <el-option label="下线" value="OFF" />
+              </el-select>
+            </el-form-item>
+            <el-form-item>
+              <el-button v-hasPermi="['quiz:operation:add']" type="primary" plain icon="Plus" @click="handleAgreementAdd">新增</el-button>
+              <el-button icon="Refresh" @click="getAgreementList">刷新</el-button>
+            </el-form-item>
+          </el-form>
+
+          <el-table v-loading="agreementLoading" border class="data-table" :data="agreementList">
+            <el-table-column label="协议类型" align="center" width="130">
+              <template #default="scope">
+                <el-tag type="primary">{{ agreementTypeLabel(scope.row.type) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="标题" align="left" prop="title" min-width="180" :show-overflow-tooltip="true" />
+            <el-table-column label="状态" align="center" prop="status" width="85">
+              <template #default="scope">
+                <el-tag :type="scope.row.status === 'ON' ? 'success' : 'info'">{{ scope.row.status === 'ON' ? '上线' : '下线' }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="更新时间" align="center" width="160">
+              <template #default="scope">
+                <span>{{ parseTime(scope.row.updatedAt, '{y}-{m}-{d} {h}:{i}') || '—' }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" align="center" width="150" class-name="small-padding fixed-width">
+              <template #default="scope">
+                <el-tooltip content="修改" placement="top">
+                  <el-button v-hasPermi="['quiz:operation:edit']" link type="primary" icon="Edit" @click="handleAgreementUpdate(scope.row)"></el-button>
+                </el-tooltip>
+                <el-tooltip :content="scope.row.status === 'ON' ? '下线' : '上线'" placement="top">
+                  <el-button
+                    v-hasPermi="['quiz:operation:edit']"
+                    link
+                    :type="scope.row.status === 'ON' ? 'danger' : 'success'"
+                    :icon="scope.row.status === 'ON' ? 'CircleClose' : 'CircleCheck'"
+                    @click="handleAgreementToggle(scope.row)"
+                  ></el-button>
+                </el-tooltip>
+                <el-tooltip content="删除" placement="top">
+                  <el-button v-hasPermi="['quiz:operation:remove']" link type="danger" icon="Delete" @click="handleAgreementDelete(scope.row)"></el-button>
+                </el-tooltip>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <!-- ==================== 客服信息 ==================== -->
+        <el-tab-pane label="客服信息" name="customerService" lazy>
+          <el-form ref="serviceFormRef" v-loading="serviceLoading" :model="serviceForm" label-width="110px" class="service-form">
+            <el-form-item label="客服电话">
+              <el-input v-model="serviceForm.phone" placeholder="如 400-000-0000（选填）" maxlength="32" style="width: 320px" />
+            </el-form-item>
+            <el-form-item label="客服微信号">
+              <el-input v-model="serviceForm.wechatId" placeholder="学员可复制添加（选填）" maxlength="64" style="width: 320px" />
+            </el-form-item>
+            <el-form-item label="服务时间">
+              <el-input v-model="serviceForm.workTime" placeholder="如 工作日 9:00-18:00（选填）" maxlength="128" style="width: 320px" />
+            </el-form-item>
+            <el-form-item label="二维码图片">
+              <el-input v-model="serviceForm.qrCode" placeholder="客服二维码图片 URL（选填）" maxlength="500" style="width: 320px" />
+              <el-image v-if="serviceForm.qrCode" :src="serviceForm.qrCode" :preview-src-list="[serviceForm.qrCode]" preview-teleported fit="cover" class="banner-thumb service-thumb" />
+            </el-form-item>
+            <el-form-item label="展示状态">
+              <el-radio-group v-model="serviceForm.status">
+                <el-radio value="ON">展示</el-radio>
+                <el-radio value="OFF">隐藏</el-radio>
+              </el-radio-group>
+            </el-form-item>
+            <el-form-item>
+              <el-button v-hasPermi="['quiz:operation:edit']" type="primary" :loading="serviceSaving" @click="submitServiceForm">保存</el-button>
+              <span class="service-tip">小程序「我的-联系客服」页展示；隐藏后小程序不展示客服卡片。</span>
+            </el-form-item>
+          </el-form>
+        </el-tab-pane>
       </el-tabs>
     </el-card>
 
@@ -332,36 +415,77 @@
         </div>
       </template>
     </el-dialog>
+
+    <!-- 协议表单对话框 -->
+    <el-dialog v-model="agreementDialog.visible" :title="agreementDialog.title" width="720px" append-to-body destroy-on-close top="8vh" @closed="resetAgreementForm">
+      <el-form ref="agreementFormRef" :model="agreementForm" :rules="agreementRules" label-width="100px">
+        <el-form-item label="协议类型" prop="type">
+          <el-select v-if="!agreementForm.id" v-model="agreementForm.type" placeholder="请选择协议类型" style="width: 260px">
+            <el-option v-for="t in availableAgreementTypes" :key="t.value" :label="t.label" :value="t.value" />
+          </el-select>
+          <el-tag v-else type="primary">{{ agreementTypeLabel(agreementForm.type) }}</el-tag>
+        </el-form-item>
+        <el-form-item label="协议标题" prop="title">
+          <el-input v-model="agreementForm.title" placeholder="如：用户服务协议" maxlength="128" />
+        </el-form-item>
+        <el-form-item label="协议内容" prop="content">
+          <editor v-model="agreementForm.content" :min-height="192" />
+        </el-form-item>
+        <el-form-item label="状态" prop="status">
+          <el-radio-group v-model="agreementForm.status">
+            <el-radio value="ON">上线</el-radio>
+            <el-radio value="OFF">下线</el-radio>
+          </el-radio-group>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" @click="submitAgreementForm">确 定</el-button>
+          <el-button @click="agreementDialog.visible = false">取 消</el-button>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup name="QuizOperation" lang="ts">
 import {
+  addAgreement,
   addAnnouncement,
   addBanner,
   addDailyChallenge,
+  changeAgreementStatus,
   changeAnnouncementStatus,
   changeBannerStatus,
+  delAgreement,
   delAnnouncement,
   delBanner,
   delDailyChallenge,
+  getAgreement,
   getAnnouncement,
+  getCustomerService,
+  listAgreement,
   listAnnouncement,
   listBanner,
   listDailyChallenge,
+  saveCustomerService,
+  updateAgreement,
   updateAnnouncement,
   updateBanner
 } from '@/api/quiz/operation';
 import type {
+  AgreementForm,
+  AgreementVO,
   AnnouncementForm,
   AnnouncementQuery,
   AnnouncementVO,
   BannerForm,
   BannerVO,
+  CustomerServiceForm,
   DailyChallengeQuery,
   DailyChallengeVO
 } from '@/api/quiz/operation/types';
-import { BANNER_LINK_TYPE_OPTIONS, bannerLinkTypeLabel, parseQuestionIds } from '@/api/quiz/operation/types';
+import { AGREEMENT_TYPE_OPTIONS, BANNER_LINK_TYPE_OPTIONS, agreementTypeLabel, bannerLinkTypeLabel, parseQuestionIds } from '@/api/quiz/operation/types';
 import { listCourse } from '@/api/quiz/course';
 import type { CourseVO } from '@/api/quiz/course/types';
 import { useLoading } from '@/hooks/async/useLoading';
@@ -620,6 +744,119 @@ const handleDailyDelete = async (row: DailyChallengeVO) => {
   await getDailyList();
 };
 
+/** ==================== 协议管理（FR-AC06） ==================== */
+const agreementList = ref<AgreementVO[]>([]);
+const agreementStatusFilter = ref<string>('');
+const { loading: agreementLoading, withLoading: withAgreementLoading } = useLoading(false);
+
+const agreementFormRef = ref<ElFormInstance>();
+const initAgreementForm: AgreementForm = {
+  id: undefined,
+  type: undefined,
+  title: '',
+  content: '',
+  status: 'ON'
+};
+const agreementForm = reactive<AgreementForm>({ ...initAgreementForm });
+const agreementRules = {
+  type: [{ required: true, message: '协议类型不能为空', trigger: 'change' }],
+  title: [{ required: true, message: '协议标题不能为空', trigger: 'blur' }],
+  content: [{ required: true, message: '协议内容不能为空', trigger: 'blur' }]
+};
+const agreementDialog = reactive<{ visible: boolean; title: string }>({ visible: false, title: '' });
+
+/** 新增时只展示未占用的协议类型 */
+const availableAgreementTypes = computed(() => {
+  const used = new Set(agreementList.value.map((a) => a.type));
+  return AGREEMENT_TYPE_OPTIONS.filter((t) => !used.has(t.value));
+});
+
+const getAgreementList = async () => {
+  await withAgreementLoading(async () => {
+    const res = await listAgreement(agreementStatusFilter.value || undefined);
+    agreementList.value = res.data || [];
+  });
+};
+const resetAgreementForm = () => {
+  Object.assign(agreementForm, { ...initAgreementForm });
+};
+const handleAgreementAdd = () => {
+  resetAgreementForm();
+  agreementDialog.title = '新增协议';
+  agreementDialog.visible = true;
+};
+const handleAgreementUpdate = async (row: AgreementVO) => {
+  const { data: detail } = await getAgreement(row.id);
+  Object.assign(agreementForm, {
+    id: row.id,
+    type: detail?.type || row.type,
+    title: detail?.title || row.title,
+    content: detail?.content || '',
+    status: detail?.status || row.status || 'ON'
+  });
+  agreementDialog.title = '修改协议';
+  agreementDialog.visible = true;
+};
+const submitAgreementForm = () => {
+  agreementFormRef.value?.validate(async (valid: boolean) => {
+    if (!valid) return;
+    agreementForm.id ? await updateAgreement({ ...agreementForm }) : await addAgreement({ ...agreementForm });
+    modal.msgSuccess('操作成功');
+    agreementDialog.visible = false;
+    await getAgreementList();
+  });
+};
+const handleAgreementToggle = async (row: AgreementVO) => {
+  const next = row.status === 'ON' ? 'OFF' : 'ON';
+  const action = next === 'ON' ? '上线' : '下线';
+  await modal.confirm(`确认将「${row.title}」${action}？${next === 'OFF' ? '下线后小程序对应入口将不再展示该协议。' : ''}`);
+  await changeAgreementStatus(row.id, next);
+  modal.msgSuccess(`${action}成功`);
+  await getAgreementList();
+};
+const handleAgreementDelete = async (row: AgreementVO) => {
+  await modal.confirm(`确认删除协议「${row.title}」？删除后小程序对应入口将提示协议暂未配置。`);
+  await delAgreement(row.id);
+  modal.msgSuccess('删除成功');
+  await getAgreementList();
+};
+
+/** ==================== 客服信息（FR-AC05） ==================== */
+const serviceFormRef = ref<ElFormInstance>();
+const serviceForm = reactive<CustomerServiceForm>({
+  phone: '',
+  wechatId: '',
+  workTime: '',
+  qrCode: '',
+  status: 'ON'
+});
+const { loading: serviceLoading, withLoading: withServiceLoading } = useLoading(false);
+const serviceSaving = ref(false);
+
+const getServiceInfo = async () => {
+  await withServiceLoading(async () => {
+    const res = await getCustomerService();
+    const data = res.data;
+    Object.assign(serviceForm, {
+      phone: data?.phone || '',
+      wechatId: data?.wechatId || '',
+      workTime: data?.workTime || '',
+      qrCode: data?.qrCode || '',
+      status: data?.status || 'ON'
+    });
+  });
+};
+const submitServiceForm = async () => {
+  serviceSaving.value = true;
+  try {
+    await saveCustomerService({ ...serviceForm });
+    modal.msgSuccess('保存成功');
+    await getServiceInfo();
+  } finally {
+    serviceSaving.value = false;
+  }
+};
+
 /** ==================== 初始化 ==================== */
 onMounted(() => {
   getBannerList();
@@ -633,6 +870,10 @@ watch(activeTab, (tab) => {
     getAnnouncementList();
   } else if (tab === 'daily' && dailyList.value.length === 0 && dailyTotal.value === 0) {
     getDailyList();
+  } else if (tab === 'agreement' && agreementList.value.length === 0) {
+    getAgreementList();
+  } else if (tab === 'customerService') {
+    getServiceInfo();
   }
 });
 </script>
@@ -672,5 +913,20 @@ watch(activeTab, (tab) => {
     gap: 8px;
     margin-bottom: 8px;
   }
+}
+
+.service-form {
+  max-width: 560px;
+  padding-top: 4px;
+}
+
+.service-thumb {
+  margin-left: 12px;
+}
+
+.service-tip {
+  margin-left: 12px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 </style>

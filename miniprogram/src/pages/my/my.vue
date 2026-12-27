@@ -72,6 +72,11 @@ function goAfterSales() {
   uni.navigateTo({ url: '/pages/my/after-sales' })
 }
 
+// 联系客服：客服信息页（电话/微信号/服务时间/在线客服，FR-AC05）
+function goService() {
+  uni.navigateTo({ url: '/pages/my/service' })
+}
+
 function handleLogout() {
   uni.showModal({
     title: '提示',
@@ -154,11 +159,11 @@ function handleLogout() {
         <view class="menu-text">售后工单</view>
         <view class="arrow">›</view>
       </view>
-      <button class="menu-item contact" open-type="contact">
+      <view class="menu-item" @tap="goService">
         <view class="menu-icon">💬</view>
         <view class="menu-text">联系客服</view>
         <view class="arrow">›</view>
-      </button>
+      </view>
     </view>
 
     <!-- 退出登录 -->
@@ -302,19 +307,6 @@ function handleLogout() {
 
 .menu-item:last-child {
   border-bottom: none;
-}
-
-.contact {
-  width: 100%;
-  border-radius: 0;
-  margin: 0;
-  line-height: inherit;
-  text-align: left;
-  font-size: inherit;
-}
-
-.contact::after {
-  border: none;
 }
 
 .menu-icon {

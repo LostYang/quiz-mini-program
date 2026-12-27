@@ -38,6 +38,11 @@ function goAfterSales() {
   const query = order ? `orderId=${order.id}&courseId=${order.courseId}` : ''
   uni.navigateTo({ url: '/pages/my/after-sales' + (query ? '?' + query : '') })
 }
+
+// 售后规则协议（后台可配置，FR-AC06）
+function goAfterSalesRule() {
+  uni.navigateTo({ url: '/pages/agreement/detail?type=AFTER_SALES' })
+}
 </script>
 
 <template>
@@ -106,6 +111,7 @@ function goAfterSales() {
       <view class="after-sales">
         <view class="after-sales-text">
           课程为虚拟内容服务，开通后不支持退款；如遇课程未解锁或无法学习，可提交售后工单处理。
+          <text class="after-sales-link" @tap="goAfterSalesRule">查看《售后规则》›</text>
         </view>
         <view class="after-sales-btn" @tap="goAfterSales">提交售后工单 ›</view>
       </view>
@@ -281,6 +287,10 @@ function goAfterSales() {
   font-size: 22rpx;
   color: #9aa2af;
   line-height: 1.8;
+}
+
+.after-sales-link {
+  color: #2f6bff;
 }
 
 .after-sales-btn {

@@ -4,18 +4,25 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
+import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.web.core.BaseController;
+import org.dromara.quiz.domain.Agreement;
 import org.dromara.quiz.domain.Announcement;
 import org.dromara.quiz.domain.Banner;
 import org.dromara.quiz.domain.Course;
+import org.dromara.quiz.domain.CustomerService;
 import org.dromara.quiz.domain.DailyChallenge;
+import org.dromara.quiz.domain.vo.AgreementVo;
 import org.dromara.quiz.domain.vo.AnnouncementVo;
 import org.dromara.quiz.domain.vo.BannerVo;
+import org.dromara.quiz.domain.vo.CustomerServiceVo;
 import org.dromara.quiz.domain.vo.DailyChallengeVo;
+import org.dromara.quiz.mapper.AgreementMapper;
 import org.dromara.quiz.mapper.AnnouncementMapper;
 import org.dromara.quiz.mapper.BannerMapper;
 import org.dromara.quiz.mapper.CourseMapper;
+import org.dromara.quiz.mapper.CustomerServiceMapper;
 import org.dromara.quiz.mapper.DailyChallengeMapper;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,7 +36,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 小程序端-首页运营内容（Banner 轮播 / 公告 / 每日一练）
+ * 小程序端-运营内容（Banner 轮播 / 公告 / 每日一练 / 协议 / 客服信息）
  * <p>
  * 均为只读展示数据，无需登录；每日一练进入做题时才要求学员登录。
  *
@@ -44,6 +51,12 @@ public class AppOperationController extends BaseController {
     private final AnnouncementMapper announcementMapper;
     private final DailyChallengeMapper dailyChallengeMapper;
     private final CourseMapper courseMapper;
+    private final AgreementMapper agreementMapper;
+    private final CustomerServiceMapper customerServiceMapper;
+
+    /** 协议类型集合（登录页/购买页/售后页按类型取协议） */
+    private static final List<String> AGREEMENT_TYPES =
+        List.of("USER", "PRIVACY", "COURSE", "PURCHASE", "AFTER_SALES");
 
     /**
      * 上线 Banner 列表（按排序号升序）
@@ -94,6 +107,52 @@ public class AppOperationController extends BaseController {
                 .orderByAsc(DailyChallenge::getId));
         fillCourseInfo(list);
         return R.ok(list);
+    }
+
+    /**
+     * 上线协议列表（不含正文，供协议入口枚举）
+     */
+    @GetMapping("/agreements")
+    public R<List<AgreementVo>> agreements() {
+        List<AgreementVo> list = agreementMapper.selectVoList(Wrappers.lambdaQuery(Agreement.class)
+            .eq(Agreement::getStatus, "ON")
+            .orderByAsc(Agreement::getId));
+        // 列表不下发富文本正文
+        list.forEach(a -> a.setContent(null));
+        return R.ok(list);
+    }
+
+    /**
+     * 按类型查询协议详情（登录页《用户协议》《隐私政策》、购买页《购买协议》、售后页《售后规则》）
+     *
+     * @param type USER / PRIVACY / COURSE / PURCHASE / AFTER_SALES
+     */
+    @GetMapping("/agreements/{type}")
+    public R<AgreementVo> agreementByType(@PathVariable String type) {
+        if (!AGREEMENT_TYPES.contains(type)) {
+            return R.fail("协议类型不合法");
+        }
+        AgreementVo vo = agreementMapper.selectVoOne(Wrappers.lambdaQuery(Agreement.class)
+            .eq(Agreement::getType, type)
+            .eq(Agreement::getStatus, "ON")
+            .last("limit 1"));
+        if (vo == null) {
+            return R.fail("协议暂未配置");
+        }
+        return R.ok(vo);
+    }
+
+    /**
+     * 客服信息（ON 时下发；OFF 或未配置返回 null，小程序端隐藏客服卡片）
+     */
+    @GetMapping("/customer-service")
+    public R<CustomerServiceVo> customerService() {
+        CustomerService entity = customerServiceMapper.selectOne(
+            Wrappers.lambdaQuery(CustomerService.class).orderByAsc(CustomerService::getId).last("limit 1"));
+        if (entity == null || !"ON".equals(entity.getStatus())) {
+            return R.ok(null);
+        }
+        return R.ok(MapstructUtils.convert(entity, CustomerServiceVo.class));
     }
 
     /**

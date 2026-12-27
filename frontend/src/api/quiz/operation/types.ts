@@ -103,3 +103,61 @@ export function parseQuestionIds(questionIds?: string): (string | number)[] {
     return [];
   }
 }
+
+/** ==================== 协议（FR-AC06） ==================== */
+export interface AgreementVO extends BaseEntity {
+  id: string | number;
+  /** 类型：USER / PRIVACY / COURSE / PURCHASE / AFTER_SALES */
+  type: string;
+  title: string;
+  /** 内容（富文本） */
+  content: string;
+  /** ON 上线 / OFF 下线 */
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgreementForm {
+  id?: string | number;
+  type?: string;
+  title: string;
+  content: string;
+  status?: string;
+}
+
+export const AGREEMENT_TYPE_OPTIONS: { label: string; value: string }[] = [
+  { label: '用户协议', value: 'USER' },
+  { label: '隐私政策', value: 'PRIVACY' },
+  { label: '课程服务协议', value: 'COURSE' },
+  { label: '购买协议', value: 'PURCHASE' },
+  { label: '售后规则', value: 'AFTER_SALES' }
+];
+
+export function agreementTypeLabel(type?: string): string {
+  return AGREEMENT_TYPE_OPTIONS.find((t) => t.value === type)?.label || type || '—';
+}
+
+/** ==================== 客服信息（FR-AC05） ==================== */
+export interface CustomerServiceVO extends BaseEntity {
+  id: string | number;
+  /** 客服电话 */
+  phone?: string;
+  /** 客服微信号 */
+  wechatId?: string;
+  /** 服务时间说明 */
+  workTime?: string;
+  /** 客服二维码图片 URL */
+  qrCode?: string;
+  /** ON 展示 / OFF 隐藏 */
+  status: string;
+  updatedAt: string;
+}
+
+export interface CustomerServiceForm {
+  phone?: string;
+  wechatId?: string;
+  workTime?: string;
+  qrCode?: string;
+  status?: string;
+}

@@ -645,6 +645,34 @@ create table daily_challenge
     unique key uk_dc_date_course (challenge_date, course_id)
 ) engine = innodb comment = '每日一练';
 
+create table agreement
+(
+    id         bigint       not null comment '主键',
+    type       varchar(20)  not null comment '类型：USER 用户协议 / PRIVACY 隐私政策 / COURSE 课程服务协议 / PURCHASE 购买协议 / AFTER_SALES 售后规则',
+    title      varchar(128) not null comment '标题',
+    content    text         not null comment '内容（富文本）',
+    status     varchar(20)  not null default 'ON' comment '状态：ON 上线 / OFF 下线',
+    deleted    tinyint      not null default 0 comment '逻辑删除：0 否 / 1 是',
+    created_at datetime     not null default current_timestamp comment '创建时间',
+    updated_at datetime     not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key (id),
+    key idx_agreement_type (type)
+) engine = innodb comment = '协议（用户/隐私/课程/购买/售后，需求 FR-AC06）';
+
+create table customer_service
+(
+    id         bigint       not null comment '主键（固定 1，单行配置）',
+    phone      varchar(32)  default null comment '客服电话',
+    wechat_id  varchar(64)  default null comment '客服微信号',
+    work_time  varchar(128) default null comment '服务时间说明',
+    qr_code    varchar(500) default null comment '客服二维码图片 URL',
+    status     varchar(20)  not null default 'ON' comment '状态：ON 展示 / OFF 隐藏',
+    deleted    tinyint      not null default 0 comment '逻辑删除：0 否 / 1 是',
+    created_at datetime     not null default current_timestamp comment '创建时间',
+    updated_at datetime     not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key (id)
+) engine = innodb comment = '客服信息（需求 FR-AC05，小程序我的页展示）';
+
 create table coupon
 (
     id          bigint       not null comment '主键',

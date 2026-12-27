@@ -17,6 +17,14 @@
       "style": { "navigationBarTitleText": "公告详情" }
     },
     {
+      "path": "pages/agreement/detail",
+      "style": { "navigationBarTitleText": "协议" }
+    },
+    {
+      "path": "pages/my/service",
+      "style": { "navigationBarTitleText": "联系客服" }
+    },
+    {
       "path": "pages/course/video",
       "style": {
         "navigationBarTitleText": "课时学习",

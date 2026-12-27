@@ -4,9 +4,24 @@ import { ref } from 'vue'
 import { loginByWechat } from '@/store/user'
 
 const loading = ref(false)
+const agreeChecked = ref(false)
+
+// 未勾选协议禁止登录（需求 FR-A03）
+function ensureAgreed() {
+  if (!agreeChecked.value) {
+    uni.showToast({ title: '请先阅读并同意《用户协议》与《隐私政策》', icon: 'none' })
+    return false
+  }
+  return true
+}
+
+function goAgreement(type) {
+  uni.navigateTo({ url: `/pages/agreement/detail?type=${type}` })
+}
 
 async function handleLogin() {
   if (loading.value) return
+  if (!ensureAgreed()) return
   loading.value = true
   try {
     const data = await loginByWechat()
@@ -52,7 +67,15 @@ function backOrHome() {
     </button>
 
     <view class="privacy">
-      登录即表示同意用户协议与隐私政策；仅使用微信身份标识用于课程学习记录
+      <view class="agree-checkbox" :class="{ checked: agreeChecked }" @tap="agreeChecked = !agreeChecked">
+        <text v-if="agreeChecked" class="agree-tick">✓</text>
+      </view>
+      <view class="privacy-text-wrap">
+        <text class="privacy-text">已阅读并同意</text>
+        <text class="privacy-link" @tap.stop="goAgreement('USER')">《用户协议》</text>
+        <text class="privacy-text">与</text>
+        <text class="privacy-link" @tap.stop="goAgreement('PRIVACY')">《隐私政策》</text>
+      </view>
     </view>
   </view>
 </template>
@@ -126,9 +149,44 @@ function backOrHome() {
 
 .privacy {
   margin-top: 30rpx;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  line-height: 1.6;
+}
+
+.agree-checkbox {
+  width: 32rpx;
+  height: 32rpx;
+  border: 2rpx solid #c0c6cf;
+  border-radius: 50%;
+  margin-right: 10rpx;
+  margin-top: 4rpx;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.agree-checkbox.checked {
+  background: #07c160;
+  border-color: #07c160;
+}
+
+.agree-tick {
+  color: #ffffff;
+  font-size: 20rpx;
+  line-height: 1;
+}
+
+.privacy-text-wrap {
   font-size: 22rpx;
   color: #a0a6b0;
-  text-align: center;
-  line-height: 1.6;
+  text-align: left;
+}
+
+.privacy-link {
+  color: #2979ff;
+  font-size: 22rpx;
 }
 </style>

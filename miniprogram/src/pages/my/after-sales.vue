@@ -140,6 +140,11 @@ function statusClass(status) {
   }
   return 'open'
 }
+
+// 售后规则协议（后台可配置，FR-AC06）
+function goAfterSalesRule() {
+  uni.navigateTo({ url: '/pages/agreement/detail?type=AFTER_SALES' })
+}
 </script>
 
 <template>
@@ -157,6 +162,7 @@ function statusClass(status) {
         <view class="card-title">提交售后工单</view>
         <view class="form-tip">
           课程为虚拟内容，开通后不支持退款；技术问题、课程未解锁、内容错误等可提交工单，客服会尽快处理。
+          <text class="form-tip-link" @tap.stop="goAfterSalesRule">查看《售后规则》›</text>
         </view>
         <view v-if="relatedOrderId" class="related">已关联当前订单（提交后便于客服核对支付信息）</view>
 
@@ -246,6 +252,10 @@ function statusClass(status) {
   font-size: 22rpx;
   color: #9aa2af;
   line-height: 1.7;
+}
+
+.form-tip-link {
+  color: #2f6bff;
 }
 
 .related {

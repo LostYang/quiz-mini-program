@@ -34,3 +34,20 @@ export function apiAnnouncementDetail(id) {
 export function apiDailyChallenges() {
   return get('/api/operation/daily')
 }
+
+/**
+ * 按类型查询协议详情（登录页/购买页/售后页共用，免登录）
+ * @param {string} type USER 用户协议 / PRIVACY 隐私政策 / COURSE 课程服务协议 / PURCHASE 购买协议 / AFTER_SALES 售后规则
+ * @returns {Promise<Object>} AgreementVo {id,type,title,content,updatedAt}
+ */
+export function apiAgreementByType(type) {
+  return get(`/api/operation/agreements/${type}`)
+}
+
+/**
+ * 客服信息（后台 ON 时下发；OFF 或未配置返回空）
+ * @returns {Promise<Object|null>} CustomerServiceVo {phone,wechatId,workTime,qrCode}
+ */
+export function apiCustomerService() {
+  return get('/api/operation/customer-service')
+}

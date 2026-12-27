@@ -13,19 +13,27 @@ import org.dromara.common.log.annotation.Log;
 import org.dromara.common.log.enums.BusinessType;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.web.core.BaseController;
+import org.dromara.quiz.domain.Agreement;
 import org.dromara.quiz.domain.Announcement;
 import org.dromara.quiz.domain.Banner;
 import org.dromara.quiz.domain.Course;
+import org.dromara.quiz.domain.CustomerService;
 import org.dromara.quiz.domain.DailyChallenge;
+import org.dromara.quiz.domain.bo.AgreementBo;
 import org.dromara.quiz.domain.bo.AnnouncementBo;
 import org.dromara.quiz.domain.bo.BannerBo;
+import org.dromara.quiz.domain.bo.CustomerServiceBo;
 import org.dromara.quiz.domain.bo.DailyChallengeBo;
+import org.dromara.quiz.domain.vo.AgreementVo;
 import org.dromara.quiz.domain.vo.AnnouncementVo;
 import org.dromara.quiz.domain.vo.BannerVo;
+import org.dromara.quiz.domain.vo.CustomerServiceVo;
 import org.dromara.quiz.domain.vo.DailyChallengeVo;
+import org.dromara.quiz.mapper.AgreementMapper;
 import org.dromara.quiz.mapper.AnnouncementMapper;
 import org.dromara.quiz.mapper.BannerMapper;
 import org.dromara.quiz.mapper.CourseMapper;
+import org.dromara.quiz.mapper.CustomerServiceMapper;
 import org.dromara.quiz.mapper.DailyChallengeMapper;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -45,7 +53,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 运营内容管理（管理端：Banner/公告/每日一练）
+ * 运营内容管理（管理端：Banner/公告/每日一练/协议/客服信息）
  *
  * @author quiz
  */
@@ -59,6 +67,8 @@ public class OperationController extends BaseController {
     private final AnnouncementMapper announcementMapper;
     private final DailyChallengeMapper dailyChallengeMapper;
     private final CourseMapper courseMapper;
+    private final AgreementMapper agreementMapper;
+    private final CustomerServiceMapper customerServiceMapper;
 
     // ==================== Banner ====================
 
@@ -272,6 +282,136 @@ public class OperationController extends BaseController {
     @DeleteMapping("/daily/{ids}")
     public R<Void> removeDaily(@PathVariable Long[] ids) {
         dailyChallengeMapper.deleteByIds(Arrays.asList(ids));
+        return R.ok();
+    }
+
+    // ==================== 协议（FR-AC06） ====================
+
+    /**
+     * 协议列表（不分页，类型固定五种，按 id 升序）
+     *
+     * @param status 状态过滤（可空）
+     */
+    @SaCheckPermission("quiz:operation:list")
+    @GetMapping("/agreement/list")
+    public R<List<AgreementVo>> agreementList(@RequestParam(required = false) String status) {
+        List<AgreementVo> list = agreementMapper.selectVoList(Wrappers.lambdaQuery(Agreement.class)
+            .eq(StrUtil.isNotBlank(status), Agreement::getStatus, status)
+            .orderByAsc(Agreement::getId));
+        return R.ok(list);
+    }
+
+    /**
+     * 协议详情
+     */
+    @SaCheckPermission("quiz:operation:query")
+    @GetMapping("/agreement/{id}")
+    public R<AgreementVo> agreementDetail(@PathVariable Long id) {
+        return R.ok(agreementMapper.selectVoById(id));
+    }
+
+    /**
+     * 新增协议（类型唯一校验，状态默认上线）
+     */
+    @SaCheckPermission("quiz:operation:add")
+    @Log(title = "协议管理", businessType = BusinessType.INSERT)
+    @PostMapping("/agreement")
+    public R<Void> addAgreement(@Validated @RequestBody AgreementBo bo) {
+        Long count = agreementMapper.selectCount(Wrappers.lambdaQuery(Agreement.class)
+            .eq(Agreement::getType, bo.getType()));
+        if (count != null && count > 0) {
+            return R.fail("该类型协议已存在，请直接编辑现有协议");
+        }
+        Agreement agreement = MapstructUtils.convert(bo, Agreement.class);
+        agreement.setStatus(StrUtil.blankToDefault(bo.getStatus(), "ON"));
+        agreementMapper.insert(agreement);
+        return R.ok();
+    }
+
+    /**
+     * 修改协议（类型不可变更，按 id 更新标题/内容/状态）
+     */
+    @SaCheckPermission("quiz:operation:edit")
+    @Log(title = "协议管理", businessType = BusinessType.UPDATE)
+    @PutMapping("/agreement")
+    public R<Void> editAgreement(@Validated @RequestBody AgreementBo bo) {
+        if (bo.getId() == null) {
+            return R.fail("协议 id 不能为空");
+        }
+        Agreement exist = agreementMapper.selectById(bo.getId());
+        if (exist == null) {
+            return R.fail("协议不存在");
+        }
+        if (StrUtil.isNotBlank(bo.getType()) && !bo.getType().equals(exist.getType())) {
+            return R.fail("协议类型不可变更");
+        }
+        Agreement agreement = MapstructUtils.convert(bo, Agreement.class);
+        agreement.setType(exist.getType());
+        agreementMapper.updateById(agreement);
+        return R.ok();
+    }
+
+    /**
+     * 删除协议
+     */
+    @SaCheckPermission("quiz:operation:remove")
+    @Log(title = "协议管理", businessType = BusinessType.DELETE)
+    @DeleteMapping("/agreement/{ids}")
+    public R<Void> removeAgreement(@PathVariable Long[] ids) {
+        agreementMapper.deleteByIds(Arrays.asList(ids));
+        return R.ok();
+    }
+
+    /**
+     * 协议上线/下线
+     *
+     * @param status ON 上线 / OFF 下线
+     */
+    @SaCheckPermission("quiz:operation:edit")
+    @Log(title = "协议管理", businessType = BusinessType.UPDATE)
+    @PutMapping("/agreement/{id}/status/{status}")
+    public R<Void> changeAgreementStatus(@PathVariable Long id, @PathVariable String status) {
+        if (!"ON".equals(status) && !"OFF".equals(status)) {
+            return R.fail("非法状态值");
+        }
+        agreementMapper.update(null, Wrappers.lambdaUpdate(Agreement.class)
+            .set(Agreement::getStatus, status)
+            .eq(Agreement::getId, id));
+        return R.ok();
+    }
+
+    // ==================== 客服信息（FR-AC05） ====================
+
+    /**
+     * 客服信息详情（单行配置，无记录返回空对象）
+     */
+    @SaCheckPermission("quiz:operation:query")
+    @GetMapping("/customer-service")
+    public R<CustomerServiceVo> customerServiceDetail() {
+        CustomerServiceVo vo = customerServiceMapper.selectVoOne(
+            Wrappers.lambdaQuery(CustomerService.class).orderByAsc(CustomerService::getId).last("limit 1"));
+        return R.ok(vo);
+    }
+
+    /**
+     * 保存客服信息（单行配置 upsert：有记录则更新，无记录则插入）
+     */
+    @SaCheckPermission("quiz:operation:edit")
+    @Log(title = "客服信息", businessType = BusinessType.UPDATE)
+    @PutMapping("/customer-service")
+    public R<Void> saveCustomerService(@Validated @RequestBody CustomerServiceBo bo) {
+        CustomerService entity = MapstructUtils.convert(bo, CustomerService.class);
+        CustomerService exist = customerServiceMapper.selectOne(
+            Wrappers.lambdaQuery(CustomerService.class).orderByAsc(CustomerService::getId).last("limit 1"));
+        if (exist == null) {
+            entity.setId(1L);
+            entity.setStatus(StrUtil.blankToDefault(bo.getStatus(), "ON"));
+            customerServiceMapper.insert(entity);
+        } else {
+            entity.setId(exist.getId());
+            entity.setStatus(StrUtil.blankToDefault(bo.getStatus(), exist.getStatus()));
+            customerServiceMapper.updateById(entity);
+        }
         return R.ok();
     }
 
