@@ -69,6 +69,10 @@
       "style": { "navigationBarTitleText": "学习统计" }
     },
     {
+      "path": "pages/my/exam-records",
+      "style": { "navigationBarTitleText": "考试记录", "enablePullDownRefresh": true }
+    },
+    {
       "path": "pages/my/orders",
       "style": { "navigationBarTitleText": "我的订单" }
     },

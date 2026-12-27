@@ -49,6 +49,15 @@ function goStats() {
   uni.navigateTo({ url: '/pages/my/stats' })
 }
 
+// 考试记录（FR-J08）：历史考试列表，点击看报告或继续进行中的考试
+function goExamRecords() {
+  if (!logged.value) {
+    goLogin()
+    return
+  }
+  uni.navigateTo({ url: '/pages/my/exam-records' })
+}
+
 // 我的订单（FR-I09/I10）
 function goOrders() {
   if (!logged.value) {
@@ -142,6 +151,11 @@ function handleLogout() {
       <view class="menu-item" @tap="goCourses">
         <view class="menu-icon">📚</view>
         <view class="menu-text">我的课程</view>
+        <view class="arrow">›</view>
+      </view>
+      <view class="menu-item" @tap="goExamRecords">
+        <view class="menu-icon">📝</view>
+        <view class="menu-text">考试记录</view>
         <view class="arrow">›</view>
       </view>
       <view class="menu-item" @tap="goOrders">

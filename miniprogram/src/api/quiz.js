@@ -107,7 +107,7 @@ export function apiExamReport(attemptId) {
  * @param {number} courseId
  */
 export function apiExamAttempts(courseId) {
-  return get('/api/exam/attempts', { courseId }, true)
+  return get('/api/exam/attempts', courseId ? { courseId } : null, true)
 }
 
 /**
