@@ -3,6 +3,7 @@ package org.dromara.quiz.domain.bo;
 import io.github.linpeilie.annotations.AutoMapper;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 import org.dromara.quiz.domain.Course;
@@ -94,4 +95,10 @@ public class CourseBo implements Serializable {
      * 状态：ON 上架 / OFF 下架
      */
     private String status;
+
+    /**
+     * 学习模式：FREE 自由学习 / SEQUENTIAL 顺序解锁（FR-V11）
+     */
+    @Pattern(regexp = "FREE|SEQUENTIAL", message = "学习模式不合法")
+    private String learnMode;
 }

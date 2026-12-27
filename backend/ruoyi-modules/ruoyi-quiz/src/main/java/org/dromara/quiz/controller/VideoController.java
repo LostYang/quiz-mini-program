@@ -16,13 +16,17 @@ import org.dromara.common.web.core.BaseController;
 import org.dromara.quiz.domain.Course;
 import org.dromara.quiz.domain.CourseVideo;
 import org.dromara.quiz.domain.CourseVideoChapter;
+import org.dromara.quiz.domain.VideoTask;
 import org.dromara.quiz.domain.bo.CourseVideoBo;
 import org.dromara.quiz.domain.bo.CourseVideoChapterBo;
+import org.dromara.quiz.domain.bo.VideoTaskBo;
 import org.dromara.quiz.domain.vo.CourseVideoChapterVo;
 import org.dromara.quiz.domain.vo.CourseVideoVo;
+import org.dromara.quiz.domain.vo.VideoTaskVo;
 import org.dromara.quiz.mapper.CourseMapper;
 import org.dromara.quiz.mapper.CourseVideoChapterMapper;
 import org.dromara.quiz.mapper.CourseVideoMapper;
+import org.dromara.quiz.mapper.VideoTaskMapper;
 import org.dromara.quiz.service.VideoStorageService;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -55,6 +59,7 @@ public class VideoController extends BaseController {
     private final CourseVideoChapterMapper chapterMapper;
     private final CourseVideoMapper videoMapper;
     private final CourseMapper courseMapper;
+    private final VideoTaskMapper taskMapper;
     private final VideoStorageService videoStorageService;
 
     /**
@@ -109,6 +114,44 @@ public class VideoController extends BaseController {
             return R.fail("章节下存在课时，无法删除");
         }
         chapterMapper.deleteById(id);
+        taskMapper.delete(Wrappers.lambdaQuery(VideoTask.class).eq(VideoTask::getChapterId, id));
+        return R.ok();
+    }
+
+    // ==================== 章节任务点（FR-V10/V11） ====================
+
+    /**
+     * 章节任务点列表（按章节查询，sort 升序）
+     */
+    @SaCheckPermission("quiz:video:list")
+    @GetMapping("/task/list")
+    public R<List<VideoTaskVo>> taskList(@RequestParam Long chapterId) {
+        List<VideoTaskVo> list = taskMapper.selectVoList(Wrappers.lambdaQuery(VideoTask.class)
+            .eq(VideoTask::getChapterId, chapterId)
+            .orderByAsc(VideoTask::getSort));
+        return R.ok(list);
+    }
+
+    /**
+     * 保存章节任务点（整章覆盖：删除旧配置后按提交顺序重建；课程须为顺序解锁模式才有意义）
+     */
+    @SaCheckPermission("quiz:video:edit")
+    @Log(title = "章节任务点", businessType = BusinessType.UPDATE)
+    @PutMapping("/task/{chapterId}")
+    public R<Void> saveTasks(@PathVariable Long chapterId, @Validated @RequestBody List<VideoTaskBo> tasks) {
+        CourseVideoChapter chapter = chapterMapper.selectById(chapterId);
+        if (chapter == null) {
+            return R.fail("章节不存在");
+        }
+        taskMapper.delete(Wrappers.lambdaQuery(VideoTask.class).eq(VideoTask::getChapterId, chapterId));
+        int sort = 0;
+        for (VideoTaskBo bo : tasks) {
+            VideoTask task = MapstructUtils.convert(bo, VideoTask.class);
+            task.setId(null);
+            task.setChapterId(chapterId);
+            task.setSort(sort++);
+            taskMapper.insert(task);
+        }
         return R.ok();
     }
 

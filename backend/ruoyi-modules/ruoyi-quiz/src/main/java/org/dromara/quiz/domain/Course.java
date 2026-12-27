@@ -99,4 +99,9 @@ public class Course extends QuizEntity {
      */
     private Integer sort;
 
+    /**
+     * 学习模式：FREE 自由学习 / SEQUENTIAL 顺序解锁（章节任务点全部完成后解锁下一章，FR-V11）
+     */
+    private String learnMode;
+
 }

@@ -1,7 +1,7 @@
 import type { PageResult } from '@/api/types';
 import type { AxiosPromise } from '@/utils/api-types';
 import request from '@/utils/request';
-import type { ChapterForm, ChapterVO, VideoForm, VideoQuery, VideoVO } from './types';
+import type { ChapterForm, ChapterVO, TaskForm, TaskVO, VideoForm, VideoQuery, VideoVO } from './types';
 
 // ---------- 视频章节 ----------
 
@@ -19,6 +19,18 @@ export function updateChapter(data: ChapterForm) {
 
 export function delChapter(id: string | number) {
   return request({ url: `/quiz/video/chapter/${id}`, method: 'delete' });
+}
+
+// ---------- 章节任务点（FR-V10/V11） ----------
+
+// 查询章节任务点列表
+export function listTask(chapterId: string | number): AxiosPromise<TaskVO[]> {
+  return request({ url: '/quiz/video/task/list', method: 'get', params: { chapterId } });
+}
+
+// 保存章节任务点（整章覆盖）
+export function saveTask(chapterId: string | number, data: TaskForm[]) {
+  return request({ url: `/quiz/video/task/${chapterId}`, method: 'put', data });
 }
 
 // ---------- 课时 ----------

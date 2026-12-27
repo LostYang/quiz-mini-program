@@ -116,6 +116,7 @@ create table course
     trial_question_count int           not null default 0 comment '可试做题目数',
     status               varchar(20)   not null default 'OFF' comment '状态：ON 上架 / OFF 下架',
     sort                 int           not null default 0 comment '排序号',
+    learn_mode           varchar(20)   not null default 'FREE' comment '学习模式：FREE 自由学习 / SEQUENTIAL 顺序解锁（章节任务点全部完成后解锁下一章）',
     deleted              tinyint       not null default 0 comment '逻辑删除：0 否 / 1 是',
     created_at           datetime     not null default current_timestamp comment '创建时间',
     updated_at           datetime     not null default current_timestamp on update current_timestamp comment '更新时间',

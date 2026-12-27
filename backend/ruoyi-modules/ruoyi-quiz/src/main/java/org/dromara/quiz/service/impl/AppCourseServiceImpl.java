@@ -32,6 +32,7 @@ import org.dromara.quiz.mapper.LearningProgressMapper;
 import org.dromara.quiz.mapper.TrainingProjectMapper;
 import org.dromara.quiz.mapper.WorkTypeMapper;
 import org.dromara.quiz.service.IAppCourseService;
+import org.dromara.quiz.service.IChapterTaskService;
 import org.dromara.quiz.service.IEnrollmentService;
 import org.springframework.stereotype.Service;
 
@@ -57,6 +58,7 @@ public class AppCourseServiceImpl implements IAppCourseService {
     private final CourseVideoMapper videoMapper;
     private final LearningProgressMapper learningProgressMapper;
     private final IEnrollmentService enrollmentService;
+    private final IChapterTaskService chapterTaskService;
 
     @Override
     public List<WorkTypeVo> workTypes() {
@@ -173,15 +175,32 @@ public class AppCourseServiceImpl implements IAppCourseService {
             }
         }
         Map<Long, LearningProgress> pm = progressMap;
-        return chapters.stream().map(ch -> {
+        // 章节任务点进度与顺序解锁（FR-V10/V11）：未登录/未授权不锁（试看引流）
+        boolean sequential = "SEQUENTIAL".equals(course.getLearnMode()) && userId != null && authorized;
+        Map<Long, IChapterTaskService.ChapterProgress> taskProgress =
+            chapterTaskService.chapterProgress(courseId, userId);
+        boolean prevAllFinished = true;
+        List<CourseChapterVo> result = new java.util.ArrayList<>(chapters.size());
+        for (CourseVideoChapter ch : chapters) {
             CourseChapterVo vo = new CourseChapterVo();
             vo.setId(ch.getId());
             vo.setName(ch.getName());
             vo.setSort(ch.getSort());
+            IChapterTaskService.ChapterProgress progress = taskProgress.get(ch.getId());
+            if (progress != null) {
+                vo.setTasks(progress.tasks());
+                vo.setFinished(progress.finished());
+            } else {
+                vo.setTasks(List.of());
+                vo.setFinished(true);
+            }
+            vo.setLocked(sequential && !prevAllFinished);
+            prevAllFinished = prevAllFinished && Boolean.TRUE.equals(vo.getFinished());
             vo.setVideos(videosByChapter.getOrDefault(ch.getId(), List.of()).stream()
                 .map(v -> toVideoVo(v, authorized, pm.get(v.getId()))).toList());
-            return vo;
-        }).toList();
+            result.add(vo);
+        }
+        return result;
     }
 
     /**

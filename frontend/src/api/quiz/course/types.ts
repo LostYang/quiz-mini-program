@@ -21,6 +21,8 @@ export interface CourseVO extends BaseEntity {
   /** ON 上架 / OFF 下架 */
   status: string;
   sort: number;
+  /** FREE 自由学习 / SEQUENTIAL 顺序解锁 */
+  learnMode: string;
   createdAt: string;
 }
 
@@ -46,6 +48,8 @@ export interface CourseForm {
   trialQuestionCount: number | undefined;
   sort: number | undefined;
   status: string;
+  /** FREE 自由学习 / SEQUENTIAL 顺序解锁 */
+  learnMode: string;
 }
 
 /** 工种下拉选项（小程序端 /api/course/work-types 同源数据，管理端经字典或独立接口维护） */

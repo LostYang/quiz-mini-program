@@ -16,6 +16,7 @@ import org.dromara.quiz.mapper.CourseMapper;
 import org.dromara.quiz.mapper.CourseVideoMapper;
 import org.dromara.quiz.mapper.LearningProgressMapper;
 import org.dromara.quiz.service.IAppVideoService;
+import org.dromara.quiz.service.IChapterTaskService;
 import org.dromara.quiz.service.IEnrollmentService;
 import org.dromara.quiz.service.VideoStorageService;
 import org.springframework.stereotype.Service;
@@ -40,6 +41,7 @@ public class AppVideoServiceImpl implements IAppVideoService {
     private final CourseMapper courseMapper;
     private final LearningProgressMapper progressMapper;
     private final IEnrollmentService enrollmentService;
+    private final IChapterTaskService chapterTaskService;
     private final VideoStorageService storageService;
     private final MinioProperties minioProperties;
 
@@ -50,6 +52,10 @@ public class AppVideoServiceImpl implements IAppVideoService {
         boolean trial = !authorized && Integer.valueOf(1).equals(video.getFreeTrial());
         if (!authorized && !trial) {
             throw new ServiceException("未开通该课程，暂无播放权限");
+        }
+        // 顺序解锁强校验（FR-V11）：已授权学员在 SEQUENTIAL 模式下未解锁章节不可播放（试看不锁）
+        if (authorized && !chapterTaskService.isChapterUnlocked(video.getCourseId(), video.getChapterId(), userIdOrNull)) {
+            throw new ServiceException("请先完成前面章节的任务点以解锁本章");
         }
 
         String source = StrUtil.blankToDefault(video.getHlsUrl(), video.getFileUrl());

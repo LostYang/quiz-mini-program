@@ -74,6 +74,7 @@ public class CourseController extends BaseController {
     public R<Void> add(@Validated @RequestBody CourseBo bo) {
         Course course = MapstructUtils.convert(bo, Course.class);
         course.setStatus(StrUtil.blankToDefault(bo.getStatus(), "OFF"));
+        course.setLearnMode(StrUtil.blankToDefault(bo.getLearnMode(), "FREE"));
         courseMapper.insert(course);
         return R.ok();
     }

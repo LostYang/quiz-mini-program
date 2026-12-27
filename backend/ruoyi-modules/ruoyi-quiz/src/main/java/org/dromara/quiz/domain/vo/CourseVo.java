@@ -105,6 +105,11 @@ public class CourseVo implements Serializable {
     private Integer sort;
 
     /**
+     * 学习模式：FREE 自由学习 / SEQUENTIAL 顺序解锁（FR-V11）
+     */
+    private String learnMode;
+
+    /**
      * 创建时间
      */
     private java.time.LocalDateTime createdAt;

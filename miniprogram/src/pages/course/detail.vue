@@ -140,7 +140,12 @@ const questionTotal = computed(() =>
   bankChapters.value.reduce((sum, ch) => sum + (ch.questionCount || 0), 0)
 )
 
-function tapVideo(video) {
+function tapVideo(video, chapter) {
+  // 顺序解锁（FR-V11）：被锁章节拦截引导（locked 仅对已授权+顺序模式课程下发）
+  if (chapter && chapter.locked) {
+    uni.showToast({ title: '请先完成前面章节的任务点以解锁本章', icon: 'none' })
+    return
+  }
   if (video.playable) {
     // 播放地址不在目录下发：播放页自行调 play-auth 获取签名 URL（FR-V15）
     uni.navigateTo({
@@ -156,12 +161,13 @@ function tapVideo(video) {
   uni.showToast({ title: '本课时需开通课程后学习', icon: 'none' })
 }
 
-// 开始学习：跳到第一个可播放课时（优先上次未看完的）
+// 开始学习：跳到第一个可播放课时（优先上次未看完的；被锁章节跳过）
 function startStudy() {
-  const all = chapters.value.flatMap((ch) => ch.videos || []).filter((v) => v.playable)
-  const target = all.find((v) => v.completed !== 1 && (v.lastPositionSeconds || 0) > 0) || all[0]
+  const unlocked = chapters.value.filter((ch) => !ch.locked)
+  const all = unlocked.flatMap((ch) => (ch.videos || []).map((v) => ({ v, ch }))).filter(({ v }) => v.playable)
+  const target = all.find(({ v }) => v.completed !== 1 && (v.lastPositionSeconds || 0) > 0) || all[0]
   if (target) {
-    tapVideo(target)
+    tapVideo(target.v, target.ch)
     return
   }
   uni.showToast({ title: '暂无可播放课时', icon: 'none' })
@@ -171,6 +177,17 @@ function startStudy() {
 function watchPercent(v) {
   if (!v.duration) return 0
   return Math.min(100, Math.round(((v.watchedSeconds || 0) / v.duration) * 100))
+}
+
+// ---- 章节任务点进度（FR-V10） ----
+
+const TASK_NAMES = { VIDEO: '视频', PRACTICE: '练习', EXAM: '考试' }
+
+// 任务点进度摘要：如「视频 2/5 · 练习 12/30」
+function taskSummary(ch) {
+  const tasks = ch.tasks || []
+  if (!tasks.length) return ''
+  return tasks.map((t) => `${TASK_NAMES[t.type] || t.type} ${(t.currentValue || 0)}/${t.targetValue || 0}`).join(' · ')
 }
 
 // ---- 做题入口 ----
@@ -380,6 +397,7 @@ function ruleLabel(r) {
             <view v-if="authorized" class="badge-ok">已开通</view>
           </view>
           <view v-if="trialText" class="trial-line">{{ trialText }}</view>
+          <view v-if="course.learnMode === 'SEQUENTIAL'" class="bank-line">🔐 章节顺序解锁：完成本章任务点后开启下一章</view>
           <view v-if="course.bankCount" class="bank-line">配套题库 {{ course.bankCount }} 套</view>
         </view>
       </view>
@@ -401,12 +419,18 @@ function ruleLabel(r) {
         <view class="block">
           <view class="block-title">章节目录</view>
           <view v-for="(ch, ci) in chapters" :key="ch.id" class="chapter">
-            <view class="chapter-name">{{ ci + 1 }}. {{ ch.name }}</view>
+            <view class="chapter-name" :class="{ locked: ch.locked }">
+              <view class="chapter-label">{{ ci + 1 }}. {{ ch.name }}</view>
+              <view v-if="ch.locked" class="chapter-state lock">🔒 待解锁</view>
+              <view v-else-if="ch.finished && (ch.tasks || []).length" class="chapter-state done">✓ 已完成</view>
+            </view>
+            <view v-if="!ch.locked && taskSummary(ch)" class="chapter-tasks">{{ taskSummary(ch) }}</view>
             <view
               v-for="(v, vi) in ch.videos || []"
               :key="v.id"
               class="video-row"
-              @tap="tapVideo(v)"
+              :class="{ 'row-locked': ch.locked }"
+              @tap="tapVideo(v, ch)"
             >
               <view class="video-index">{{ ci + 1 }}-{{ vi + 1 }}</view>
               <view class="video-title">{{ v.title }}</view>
@@ -414,7 +438,9 @@ function ruleLabel(r) {
               <view v-if="v.completed === 1" class="video-done">✓ 已看完</view>
               <view v-else-if="(v.watchedSeconds || 0) > 0" class="video-progress">{{ watchPercent(v) }}%</view>
               <view class="video-duration">{{ Math.max(1, Math.round((v.duration || 0) / 60)) }}分钟</view>
-              <view class="video-state" :class="{ lock: !v.playable }">{{ v.playable ? '▶' : '🔒' }}</view>
+              <view class="video-state" :class="{ lock: !v.playable || ch.locked }">
+                {{ v.playable && !ch.locked ? '▶' : '🔒' }}
+              </view>
             </view>
           </view>
           <view v-if="!chapters.length" class="empty">课程章节整理中</view>
@@ -730,11 +756,51 @@ function ruleLabel(r) {
 }
 
 .chapter-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 28rpx;
   font-weight: 600;
   color: #26282c;
   padding-bottom: 16rpx;
   border-bottom: 1rpx solid #f2f3f6;
+}
+
+.chapter-name.locked .chapter-label {
+  color: #a0a6b0;
+}
+
+.chapter-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chapter-state {
+  flex-shrink: 0;
+  margin-left: 12rpx;
+  font-size: 20rpx;
+}
+
+.chapter-state.lock {
+  color: #a0a6b0;
+}
+
+.chapter-state.done {
+  color: #17b26a;
+}
+
+.chapter-tasks {
+  margin-top: 12rpx;
+  padding-bottom: 4rpx;
+  font-size: 22rpx;
+  color: #7a8290;
+}
+
+.video-row.row-locked .video-title {
+  color: #a0a6b0;
 }
 
 .video-row {

@@ -26,6 +26,7 @@
         <el-form-item>
           <el-button v-hasPermi="['quiz:video:add']" :disabled="!query.courseId" @click="chapterVisible = true">新增章节</el-button>
           <el-button v-hasPermi="['quiz:video:add']" type="primary" :disabled="!query.courseId" @click="openForm()">新增课时</el-button>
+          <el-button v-hasPermi="['quiz:video:edit']" :disabled="!query.courseId || !chapterOptions.length" @click="openTaskDialog">任务点配置</el-button>
         </el-form-item>
       </el-form>
 
@@ -88,6 +89,66 @@
       </template>
     </el-dialog>
 
+    <!-- 章节任务点配置（FR-V10/V11） -->
+    <el-dialog v-model="taskVisible" title="章节任务点配置" width="680px" @closed="taskList = []">
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="任务点用于「顺序解锁」课程的章节解锁判定：学员完成本章全部任务点后本章才算完成，下一章随之解锁；未配置任务点的章节视为已完成。"
+      />
+      <el-form label-width="80px" class="task-form">
+        <el-form-item label="章节" required>
+          <el-select v-model="taskChapterId" style="width: 100%" @change="loadTasks">
+            <el-option v-for="ch in chapterOptions" :key="ch.id" :label="ch.name" :value="ch.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <el-table :data="taskList" border>
+        <el-table-column label="任务类型" width="240">
+          <template #default="{ row }">
+            <el-select v-model="row.type" @change="handleTaskTypeChange(row)">
+              <el-option label="视频观看（看完本章全部课时）" value="VIDEO" />
+              <el-option label="章节练习（做满 N 道题）" value="PRACTICE" />
+              <el-option label="模拟考试（通过 N 次）" value="EXAM" />
+            </el-select>
+          </template>
+        </el-table-column>
+        <el-table-column label="目标值" width="150" align="center">
+          <template #default="{ row }">
+            <el-input-number
+              v-model="row.targetValue"
+              :min="1"
+              :max="10000"
+              :disabled="row.type === 'VIDEO'"
+              controls-position="right"
+              style="width: 100%"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column label="说明">
+          <template #default="{ row }">
+            <span class="task-desc">{{ taskDesc(row.type) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="80" align="center">
+          <template #default="{ $index }">
+            <el-button link type="danger" @click="taskList.splice($index, 1)">删除</el-button>
+          </template>
+        </el-table-column>
+        <template #empty>
+          <el-empty :image-size="60" description="本章暂无任务点，点击下方按钮添加" />
+        </template>
+      </el-table>
+      <div class="task-add-row">
+        <el-button plain icon="Plus" :disabled="!taskChapterId" @click="addTaskRow">添加任务点</el-button>
+      </div>
+      <template #footer>
+        <el-button @click="taskVisible = false">取消</el-button>
+        <el-button type="primary" :loading="taskSaving" :disabled="!taskChapterId" @click="submitTasks">保存</el-button>
+      </template>
+    </el-dialog>
+
     <!-- 课时编辑（含 MinIO 上传） -->
     <el-dialog v-model="formVisible" :title="form.id ? '编辑课时' : '新增课时'" width="560px">
       <el-form label-width="90px">
@@ -134,9 +195,9 @@ import { listCourse } from '@/api/quiz/course';
 import type { CourseVO } from '@/api/quiz/course/types';
 import {
   addChapter, addVideo, changeVideoStatus, changeVideoTrial, delVideos,
-  listChapter, listVideo, updateVideo, uploadVideo
+  listChapter, listTask, listVideo, saveTask, updateVideo, uploadVideo
 } from '@/api/quiz/video';
-import type { ChapterForm, ChapterVO, VideoForm, VideoVO } from '@/api/quiz/video/types';
+import type { ChapterForm, ChapterVO, TaskForm, TaskVO, VideoForm, VideoVO } from '@/api/quiz/video/types';
 
 const courseOptions = ref<CourseVO[]>([]);
 const chapterOptions = ref<ChapterVO[]>([]);
@@ -152,6 +213,12 @@ const formVisible = ref(false);
 const saving = ref(false);
 const uploading = ref(false);
 const form = reactive<VideoForm>({ courseId: '', chapterId: '', title: '', duration: 0, fileUrl: '', freeTrial: 0, sort: 0 });
+
+// 章节任务点配置（FR-V10/V11）
+const taskVisible = ref(false);
+const taskChapterId = ref<string>();
+const taskList = ref<TaskForm[]>([]);
+const taskSaving = ref(false);
 
 onMounted(async () => {
   const res = await listCourse({ pageNum: 1, pageSize: 100 });
@@ -253,6 +320,62 @@ async function toggleStatus(row: VideoVO) {
   await loadVideos();
 }
 
+// ---------- 章节任务点（FR-V10/V11） ----------
+
+const taskTypeDesc: Record<string, string> = {
+  VIDEO: '学员看完本章全部上架课时（单课观看 ≥90% 记完成），无需填写目标值',
+  PRACTICE: '课程内去重做满 N 道题（含答错），即算完成本任务',
+  EXAM: '课程关联模拟考试通过次数达到 N 次，即算完成本任务'
+};
+
+function taskDesc(type: string) {
+  return taskTypeDesc[type] || '';
+}
+
+function openTaskDialog() {
+  taskChapterId.value = query.chapterId || chapterOptions.value[0]?.id;
+  taskVisible.value = true;
+  loadTasks();
+}
+
+async function loadTasks() {
+  if (!taskChapterId.value) return;
+  taskList.value = [];
+  const res = await listTask(taskChapterId.value);
+  taskList.value = (res.data || []).map((t: TaskVO) => ({ type: t.type, targetValue: t.targetValue }));
+}
+
+function addTaskRow() {
+  taskList.value.push({ type: 'VIDEO', targetValue: 1 });
+}
+
+function handleTaskTypeChange(row: TaskForm) {
+  if (row.type === 'VIDEO') {
+    row.targetValue = 1;
+  } else if (row.type === 'EXAM') {
+    row.targetValue = 1;
+  } else {
+    row.targetValue = 30;
+  }
+}
+
+async function submitTasks() {
+  if (!taskChapterId.value) return;
+  const types = taskList.value.map((t) => t.type);
+  if (new Set(types).size !== types.length) {
+    ElMessage.warning('同一任务类型重复配置，请合并或删除');
+    return;
+  }
+  taskSaving.value = true;
+  try {
+    await saveTask(taskChapterId.value, taskList.value);
+    ElMessage.success('任务点已保存');
+    taskVisible.value = false;
+  } finally {
+    taskSaving.value = false;
+  }
+}
+
 async function toggleTrial(row: VideoVO, value: boolean) {
   await changeVideoTrial(row.id, value ? 1 : 0);
   await loadVideos();
@@ -273,6 +396,19 @@ async function handleDelete(row: VideoVO) {
 
 .filter-bar {
   margin-bottom: 12px;
+}
+
+.task-form {
+  margin-top: 12px;
+}
+
+.task-desc {
+  font-size: 12px;
+  color: #909399;
+}
+
+.task-add-row {
+  margin-top: 8px;
 }
 
 .file-key {

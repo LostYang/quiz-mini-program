@@ -47,3 +47,20 @@ export interface VideoForm {
   sort?: number;
   status?: string;
 }
+
+// ---------- 章节任务点（FR-V10/V11） ----------
+
+export interface TaskVO {
+  id: string;
+  chapterId: string;
+  /** VIDEO 视频观看 / PRACTICE 章节练习 / EXAM 模拟考试 */
+  type: string;
+  targetValue: number;
+  sort: number;
+}
+
+export interface TaskForm {
+  /** VIDEO 视频观看 / PRACTICE 章节练习 / EXAM 模拟考试 */
+  type: string;
+  targetValue: number;
+}

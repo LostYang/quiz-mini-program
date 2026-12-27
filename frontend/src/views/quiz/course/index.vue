@@ -76,6 +76,13 @@
             </span>
           </template>
         </el-table-column>
+        <el-table-column label="学习模式" align="center" prop="learnMode" width="100">
+          <template #default="scope">
+            <el-tag :type="scope.row.learnMode === 'SEQUENTIAL' ? 'warning' : 'info'">
+              {{ scope.row.learnMode === 'SEQUENTIAL' ? '顺序解锁' : '自由学习' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="排序" align="center" prop="sort" width="70" />
         <el-table-column label="状态" align="center" prop="status" width="90">
           <template #default="scope">
@@ -145,6 +152,15 @@
                 <el-radio value="FREE">免费</el-radio>
                 <el-radio value="PAID">收费</el-radio>
               </el-radio-group>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="学习模式" prop="learnMode">
+              <el-radio-group v-model="form.learnMode">
+                <el-radio value="FREE">自由学习</el-radio>
+                <el-radio value="SEQUENTIAL">顺序解锁</el-radio>
+              </el-radio-group>
+              <div class="field-tip">顺序解锁：学员需完成前面章节的任务点才能学习后续章节</div>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -256,7 +272,8 @@ const initFormData: CourseEditForm = {
   trialMinutes: 0,
   trialQuestionCount: 0,
   sort: 0,
-  status: 'OFF'
+  status: 'OFF',
+  learnMode: 'FREE'
 };
 const data = reactive<PageData<CourseEditForm, CourseQuery>>({
   form: { ...initFormData },
@@ -387,5 +404,12 @@ onMounted(() => {
 .trial-text {
   color: var(--el-text-color-secondary);
   font-size: 12px;
+}
+
+.field-tip {
+  width: 100%;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.4;
 }
 </style>
