@@ -49,6 +49,15 @@ function goStats() {
   uni.navigateTo({ url: '/pages/my/stats' })
 }
 
+// 我的订单（FR-I09/I10）
+function goOrders() {
+  if (!logged.value) {
+    goLogin()
+    return
+  }
+  uni.navigateTo({ url: '/pages/my/orders' })
+}
+
 // 兑换页为普通页面（已移出 tabBar），使用 navigateTo
 function goRedeem() {
   uni.navigateTo({ url: '/pages/redeem/redeem' })
@@ -119,6 +128,11 @@ function handleLogout() {
       <view class="menu-item" @tap="goCourses">
         <view class="menu-icon">📚</view>
         <view class="menu-text">我的课程</view>
+        <view class="arrow">›</view>
+      </view>
+      <view class="menu-item" @tap="goOrders">
+        <view class="menu-icon">🧾</view>
+        <view class="menu-text">我的订单</view>
         <view class="arrow">›</view>
       </view>
       <view class="menu-item" @tap="goRedeem">

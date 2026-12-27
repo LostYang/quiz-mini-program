@@ -400,3 +400,9 @@ quiz:
     # 联调模式：true 时不调用微信 code2session，openid 固定为 mock-openid-dev，
     # 便于未配置真实小程序资质时打通登录/浏览/兑换闭环
     mock-enabled: true
+  pay:
+    # 支付联调模式：true 时 POST /api/order/{id}/pay 为 mock 支付（不调微信虚拟支付），
+    # 生产环境必须置为 false（走 wx.requestVirtualPayment + 服务端验签查单）
+    mock-enabled: true
+    # 待支付订单超时关单阈值（分钟），下单/查询订单时惰性关闭
+    pending-timeout-minutes: 30

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ----------------------------------------------------------------------------
-# 学员端 e2e 验证脚本（做题闭环回归 + 学习统计增量断言）
+# 学员端 e2e 验证脚本（做题闭环回归 + 学习统计增量断言 + 购买支付闭环）
 # 前置：
 #   1. MySQL 已建库并导入 ry_vue.sql / wx_quiz.sql / wx_quiz_menu.sql / wx_quiz_seed.sql
 #   2. Redis 已启动（requirepass ruoyi123）
@@ -190,7 +190,92 @@ assert_ge "收费课考试次数 ≥1" "$PAID_STAT" "1"
 FREE_ANS=$(jq -r --arg cid "$FREE_COURSE" 'first(.data[]? | select(.courseId == $cid) | .answered // 0)' <<<"$c1")
 assert_ge "免费课已做题数 ≥5" "$FREE_ANS" "5"
 
-echo "== 10. 鉴权与登出 =="
+echo "== 10. 购买支付闭环（FR-I04~I10，联调 mock 支付） =="
+BUY_COURSE="2136864724491403266"
+
+# 前置重置：回收学员对该课程的既有授权（ACTIVE → REVOKED），保证购买主流程可重复执行
+enr=$(http "$BASE/quiz/enrollment/list?courseId=$BUY_COURSE&pageSize=20" \
+  -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID")
+assert_eq "管理端授权查询" "$(json_field '.code' "$enr")" "200"
+ACTIVE_CNT=$(jq -r --arg u "$USER_ID" \
+  '[.data.rows[]? | select(.status == "ACTIVE" and ((.userId|tostring) == $u))] | length' <<<"$enr")
+if [ "$ACTIVE_CNT" -gt 0 ] 2>/dev/null; then
+  rv=$(http -X PUT "$BASE/quiz/enrollment/revoke" -H "Authorization: Bearer $ATOKEN" -H "clientid: $CLIENT_ID" \
+    -H 'Content-Type: application/json' \
+    -d "{\"userId\":\"$USER_ID\",\"courseId\":\"$BUY_COURSE\",\"revokedReason\":\"e2e购买流程重置\"}")
+  assert_eq "回收既有授权" "$(json_field '.code' "$rv")" "200"
+else
+  ok "无既有授权，跳过回收"
+fi
+
+# 购买前：未拥有收费课
+bd=$(http "$BASE/api/course/$BUY_COURSE" "${AUTH[@]}")
+assert_eq "购买前课程详情" "$(json_field '.code' "$bd")" "200"
+assert_eq "购买前未拥有该课程" "$(json_field '.data.authorized' "$bd")" "false"
+
+# 未登录下单 401
+noauth=$(http -X POST "$BASE/api/order" -H 'Content-Type: application/json' -d "{\"courseId\":\"$BUY_COURSE\"}")
+assert_eq "未登录下单返回 401" "$(json_field '.code' "$noauth")" "401"
+
+# 下单：金额快照、PENDING
+oc=$(http -X POST "$BASE/api/order" "${AUTH[@]}" -H 'Content-Type: application/json' -d "{\"courseId\":\"$BUY_COURSE\"}")
+assert_eq "下单成功" "$(json_field '.code' "$oc")" "200"
+OID=$(json_field '.data.id' "$oc")
+assert_eq "订单状态 PENDING" "$(json_field '.data.status' "$oc")" "PENDING"
+assert_eq "金额快照 19900 分" "$(json_field '.data.amount' "$oc")" "19900"
+
+# 重复下单：复用待支付订单（继续支付，§9.1；间隔 6s 避开防重提交窗口）
+sleep 6
+oc2=$(http -X POST "$BASE/api/order" "${AUTH[@]}" -H 'Content-Type: application/json' -d "{\"courseId\":\"$BUY_COURSE\"}")
+assert_eq "重复下单复用待支付订单" "$(json_field '.data.id' "$oc2")" "$OID"
+assert_eq "复用标记 reused=true" "$(json_field '.data.reused' "$oc2")" "true"
+
+# 免费课下单被拒
+foc=$(http -X POST "$BASE/api/order" "${AUTH[@]}" -H 'Content-Type: application/json' -d "{\"courseId\":\"$FREE_COURSE\"}")
+assert_eq "免费课下单被拒" "$(json_field '.code' "$foc")" "500"
+FMSG=$(json_field '.msg' "$foc")
+[[ "$FMSG" == *免费* ]] && ok "免费课拒绝文案（$FMSG）" || bad "免费课拒绝文案（实际=$FMSG）"
+
+# mock 支付：PENDING → PAID
+pay=$(http -X POST "$BASE/api/order/$OID/pay" "${AUTH[@]}")
+assert_eq "mock 支付成功" "$(json_field '.code' "$pay")" "200"
+assert_eq "支付后状态 PAID" "$(json_field '.data.status' "$pay")" "PAID"
+PAID_AT=$(json_field '.data.paidAt' "$pay")
+[ -n "$PAID_AT" ] && [ "$PAID_AT" != "null" ] && ok "支付时间已回填" || bad "支付时间为空"
+
+# 幂等：重复支付（间隔 6s 避开 5s 防重提交窗口）
+sleep 6
+pay2=$(http -X POST "$BASE/api/order/$OID/pay" "${AUTH[@]}")
+assert_eq "重复支付幂等返回 200" "$(json_field '.code' "$pay2")" "200"
+assert_eq "重复支付仍为 PAID" "$(json_field '.data.status' "$pay2")" "PAID"
+
+# 已拥有后再下单被拒（幂等拦截）
+oc3=$(http -X POST "$BASE/api/order" "${AUTH[@]}" -H 'Content-Type: application/json' -d "{\"courseId\":\"$BUY_COURSE\"}")
+assert_eq "已拥有再下单被拒" "$(json_field '.code' "$oc3")" "500"
+OMSG=$(json_field '.msg' "$oc3")
+[[ "$OMSG" == *已拥有* ]] && ok "重复购买拦截文案（$OMSG）" || bad "重复购买拦截文案（实际=$OMSG）"
+
+# 订单详情：支付记录 + 授权联动（FR-I10）
+od=$(http "$BASE/api/order/$OID" "${AUTH[@]}")
+assert_eq "订单详情" "$(json_field '.code' "$od")" "200"
+assert_eq "详情授权状态已解锁" "$(json_field '.data.authorized' "$od")" "true"
+assert_ge "支付记录条数 ≥1" "$(json_field '.data.payments | length' "$od")" "1"
+TXID=$(json_field '.data.payments[0].transactionId' "$od")
+[[ "$TXID" == MOCK* ]] && ok "mock 交易号已生成" || bad "mock 交易号异常（$TXID）"
+
+# 我的订单列表：含新订单、状态/渠道文案（FR-I09）
+ol=$(http "$BASE/api/order/list?pageNum=1&pageSize=10" "${AUTH[@]}")
+assert_eq "我的订单分页" "$(json_field '.code' "$ol")" "200"
+OL_HIT=$(jq -r --arg oid "$OID" '[.data.rows[]? | select((.id|tostring) == $oid)] | length' <<<"$ol")
+assert_eq "订单列表包含新订单" "$OL_HIT" "1"
+assert_eq "列表状态文案「已支付」" "$(json_field '.data.rows[0].statusText' "$ol")" "已支付"
+assert_eq "列表渠道文案「微信虚拟支付」" "$(json_field '.data.rows[0].channelText' "$ol")" "微信虚拟支付"
+
+# 课程详情授权联动
+ad=$(http "$BASE/api/course/$BUY_COURSE" "${AUTH[@]}")
+assert_eq "购买后课程已授权" "$(json_field '.data.authorized' "$ad")" "true"
+
+echo "== 11. 鉴权与登出 =="
 nouser=$(http "$BASE/api/stats/today")
 assert_eq "未登录访问统计返回 401" "$(json_field '.code' "$nouser")" "401"
 logout=$(http -X POST "$BASE/api/auth/logout" "${AUTH[@]}")

@@ -3,6 +3,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { apiCourseDetail, apiCourseChapters } from '@/api/course'
+import { apiCreateOrder, apiPayOrder } from '@/api/order'
 import {
   apiPracticeChapters,
   apiPracticeLast,
@@ -211,6 +212,59 @@ function goRedeem() {
   uni.navigateTo({ url: '/pages/redeem/redeem' })
 }
 
+// ---- 在线购买（FR-I04~I07，联调模式 mock 支付） ----
+
+// 确认订单弹层（FR-I05/I19：现价/原价、长期有效、不支持退款显著提示、协议勾选）
+const showPay = ref(false)
+const agree = ref(false)
+const paying = ref(false)
+
+const needBuy = computed(
+  () => logged.value && !authorized.value && course.value && course.value.chargeType === 'PAID'
+)
+
+function openPay() {
+  if (!logged.value) {
+    uni.navigateTo({ url: '/pages/login/login' })
+    return
+  }
+  agree.value = false
+  showPay.value = true
+}
+
+function closePay() {
+  if (paying.value) return
+  showPay.value = false
+}
+
+async function confirmPay() {
+  if (!agree.value) {
+    uni.showToast({ title: '请先勾选同意购买协议', icon: 'none' })
+    return
+  }
+  if (paying.value) return
+  paying.value = true
+  try {
+    // 下单（同课程有待支付订单则复用，服务端保证继续支付）
+    const order = await apiCreateOrder(courseId.value)
+    if (order.reused) {
+      uni.showToast({ title: '已为你找回待支付订单', icon: 'none' })
+    }
+    // 联调模式直接支付成功；生产环境此处改调 wx.requestVirtualPayment，
+    // 由服务端支付回调/查单驱动订单 PAID 后刷新授权状态
+    const paid = await apiPayOrder(order.id)
+    if (paid.status === 'PAID') {
+      showPay.value = false
+      uni.showToast({ title: '开通成功', icon: 'success' })
+      await loadAll()
+    }
+  } catch (e) {
+    // 失败已在请求层 toast（已拥有/订单失效/未开启联调支付等）
+  } finally {
+    paying.value = false
+  }
+}
+
 const MODE_DESC = {
   SEQUENCE: '按顺序逐题练习，即时判分',
   RANDOM: '随机抽题，即时判分'
@@ -378,9 +432,45 @@ function ruleLabel(r) {
         </template>
       </view>
 
+      <!-- 确认订单弹层（FR-I05/I19：价格权益、不支持退款显著提示、协议勾选） -->
+      <view v-if="showPay" class="pay-mask" @tap="closePay">
+        <view class="pay-panel" @tap.stop>
+          <view class="pay-title">确认订单</view>
+          <view class="pay-close" @tap="closePay">✕</view>
+          <view class="pay-course">
+            <view class="pay-course-name">{{ course.name }}</view>
+            <view class="pay-course-meta">{{ course.workTypeName || '通用' }} · 解锁全部视频与题库</view>
+          </view>
+          <view class="pay-price-line">
+            <view class="pay-label">课程价格</view>
+            <view class="pay-price">
+              <text class="pay-now">¥{{ fenToYuan(course.price) }}</text>
+              <text v-if="course.originalPrice" class="pay-origin">¥{{ fenToYuan(course.originalPrice) }}</text>
+            </view>
+          </view>
+          <view class="pay-tips">
+            <view class="pay-tip">购买后长期有效，视频与题库同步解锁</view>
+            <view class="pay-tip warn">课程为虚拟内容服务，开通后不支持退款</view>
+          </view>
+          <view class="pay-agree" @tap="agree = !agree">
+            <view class="agree-check" :class="{ on: agree }">{{ agree ? '✓' : '' }}</view>
+            <view class="agree-text">
+              我已阅读并同意《购买协议》（虚拟课程开通后不支持退款）
+            </view>
+          </view>
+          <view class="pay-btn" :class="{ disabled: !agree || paying }" @tap="confirmPay">
+            {{ paying ? '支付中…' : '确认支付 ¥' + fenToYuan(course.price) }}
+          </view>
+        </view>
+      </view>
+
       <!-- 底部操作条 -->
       <view class="footer">
         <view v-if="authorized" class="footer-btn primary" @tap="startStudy">开始学习</view>
+        <view v-else-if="needBuy" class="footer-buy">
+          <view class="footer-btn ghost" @tap="goRedeem">兑换码开通</view>
+          <view class="footer-btn primary" @tap="openPay">立即购买</view>
+        </view>
         <view v-else-if="logged" class="footer-btn primary" @tap="goRedeem">兑换码开通课程</view>
         <view v-else class="footer-btn primary" @tap="goRedeem">登录并开通课程</view>
       </view>
@@ -812,5 +902,165 @@ function ruleLabel(r) {
   font-weight: 600;
   border-radius: 999rpx;
   padding: 22rpx 0;
+}
+
+.footer-buy {
+  display: flex;
+  gap: 16rpx;
+}
+
+.footer-btn.ghost {
+  flex: 0 0 240rpx;
+  background: #ffffff;
+  color: #2f6bff;
+  border: 2rpx solid #2f6bff;
+}
+
+.footer-buy .footer-btn.primary {
+  flex: 1;
+}
+
+/* 确认订单弹层（FR-I05/I19） */
+.pay-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 99;
+  display: flex;
+  align-items: flex-end;
+}
+
+.pay-panel {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 32rpx 32rpx 0 0;
+  padding: 40rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  position: relative;
+}
+
+.pay-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #26282c;
+  text-align: center;
+}
+
+.pay-close {
+  position: absolute;
+  right: 32rpx;
+  top: 32rpx;
+  color: #a0a6b0;
+  font-size: 32rpx;
+  padding: 8rpx;
+}
+
+.pay-course {
+  margin-top: 32rpx;
+  background: #f7f8fa;
+  border-radius: 16rpx;
+  padding: 24rpx;
+}
+
+.pay-course-name {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #26282c;
+}
+
+.pay-course-meta {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #7a8290;
+}
+
+.pay-price-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 28rpx;
+}
+
+.pay-label {
+  font-size: 26rpx;
+  color: #7a8290;
+}
+
+.pay-price {
+  display: flex;
+  align-items: baseline;
+}
+
+.pay-now {
+  color: #ff5b2e;
+  font-size: 44rpx;
+  font-weight: 700;
+}
+
+.pay-origin {
+  color: #a0a6b0;
+  font-size: 24rpx;
+  text-decoration: line-through;
+  margin-left: 12rpx;
+}
+
+.pay-tips {
+  margin-top: 20rpx;
+}
+
+.pay-tip {
+  font-size: 24rpx;
+  color: #7a8290;
+  line-height: 1.8;
+}
+
+.pay-tip.warn {
+  color: #ff5b2e;
+}
+
+.pay-agree {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 28rpx;
+}
+
+.agree-check {
+  width: 32rpx;
+  height: 32rpx;
+  border: 2rpx solid #c3c8d1;
+  border-radius: 8rpx;
+  color: #ffffff;
+  font-size: 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-right: 12rpx;
+  margin-top: 4rpx;
+}
+
+.agree-check.on {
+  background: #2f6bff;
+  border-color: #2f6bff;
+}
+
+.agree-text {
+  font-size: 24rpx;
+  color: #7a8290;
+  line-height: 1.6;
+}
+
+.pay-btn {
+  margin-top: 32rpx;
+  text-align: center;
+  background: linear-gradient(90deg, #ff7a45, #ff5b2e);
+  color: #ffffff;
+  font-size: 32rpx;
+  font-weight: 600;
+  border-radius: 999rpx;
+  padding: 24rpx 0;
+}
+
+.pay-btn.disabled {
+  opacity: 0.5;
 }
 </style>

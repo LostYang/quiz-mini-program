@@ -55,6 +55,14 @@
     {
       "path": "pages/my/stats",
       "style": { "navigationBarTitleText": "学习统计" }
+    },
+    {
+      "path": "pages/my/orders",
+      "style": { "navigationBarTitleText": "我的订单" }
+    },
+    {
+      "path": "pages/my/order-detail",
+      "style": { "navigationBarTitleText": "订单详情" }
     }
   ],
   "tabBar": {
