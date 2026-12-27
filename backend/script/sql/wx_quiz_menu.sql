@@ -94,3 +94,10 @@ insert into sys_menu values(1761500000000000123, '题库查询', 176150000000000
 insert into sys_menu values(1761500000000000124, '题库新增', 1761500000000000051, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:questionBank:add', '#', '', '', 103, 1, sysdate(), null, null, '含新增章节');
 insert into sys_menu values(1761500000000000125, '题库修改', 1761500000000000051, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:questionBank:edit', '#', '', '', 103, 1, sysdate(), null, null, '含上架/下架与章节修改');
 insert into sys_menu values(1761500000000000126, '题库删除', 1761500000000000051, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:questionBank:remove', '#', '', '', 103, 1, sysdate(), null, null, '批量删除，含章节删除');
+--   批次②：题目管理（052）/ 导入导出（053，导入权限由菜单本身携带 quiz:question:import）
+delete from sys_menu where menu_id between 1761500000000000127 and 1761500000000000131;
+insert into sys_menu values(1761500000000000127, '题目查询', 1761500000000000052, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:question:query', '#', '', '', 103, 1, sysdate(), null, null, '含题目预览');
+insert into sys_menu values(1761500000000000128, '题目新增', 1761500000000000052, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:question:add', '#', '', '', 103, 1, sysdate(), null, null, '多题型编辑');
+insert into sys_menu values(1761500000000000129, '题目修改', 1761500000000000052, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:question:edit', '#', '', '', 103, 1, sysdate(), null, null, '已发布内容变更自动升版留痕，含状态变更');
+insert into sys_menu values(1761500000000000130, '题目删除', 1761500000000000052, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:question:remove', '#', '', '', 103, 1, sysdate(), null, null, '批量删除');
+insert into sys_menu values(1761500000000000131, '题目导出', 1761500000000000053, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:question:export', '#', '', '', 103, 1, sysdate(), null, null, '按条件导出 Excel');
