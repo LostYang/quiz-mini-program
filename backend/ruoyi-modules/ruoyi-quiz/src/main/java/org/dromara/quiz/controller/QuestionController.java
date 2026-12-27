@@ -131,16 +131,20 @@ public class QuestionController extends BaseController {
         Question question = MapstructUtils.convert(bo, Question.class);
         // 已发布题目内容变更：新版本 = 旧版本 + 1，旧内容快照写入留痕表
         boolean contentChanged = !StrUtil.equals(old.getStem(), question.getStem())
+            || !StrUtil.equals(old.getStemImages(), question.getStemImages())
             || !StrUtil.equals(old.getOptionsJson(), question.getOptionsJson())
             || !StrUtil.equals(old.getAnswerJson(), question.getAnswerJson())
-            || !StrUtil.equals(old.getAnalysis(), question.getAnalysis());
+            || !StrUtil.equals(old.getAnalysis(), question.getAnalysis())
+            || !StrUtil.equals(old.getAnalysisImages(), question.getAnalysisImages());
         if ("PUBLISHED".equals(old.getStatus()) && contentChanged) {
             question.setVersion(old.getVersion() + 1);
             Map<String, String> snapshot = new LinkedHashMap<>();
             snapshot.put("stem", old.getStem());
+            snapshot.put("stemImages", old.getStemImages());
             snapshot.put("optionsJson", old.getOptionsJson());
             snapshot.put("answerJson", old.getAnswerJson());
             snapshot.put("analysis", old.getAnalysis());
+            snapshot.put("analysisImages", old.getAnalysisImages());
             QuestionVersion questionVersion = new QuestionVersion();
             questionVersion.setQuestionId(old.getId());
             questionVersion.setVersion(old.getVersion());

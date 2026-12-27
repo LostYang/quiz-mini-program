@@ -228,6 +228,13 @@ function optionLabel(opt, type) {
   return opt.key
 }
 
+// 图片预览放大（FR-C08）
+function previewImages(urls, current = 0) {
+  const list = (urls || []).filter(Boolean)
+  if (!list.length) return
+  uni.previewImage({ urls: list, current: list[current] || list[0] })
+}
+
 // 选项状态：selected 草稿/已答选中；wrong 我的错选；right 正确答案
 function optionClass(opt, q) {
   const answered = answers.value[q.id]
@@ -273,6 +280,17 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
           </view>
         </view>
         <view class="q-stem">{{ currentQuestion.stem }}</view>
+        <!-- 题干图片（FR-C08） -->
+        <view v-if="currentQuestion.stemImages && currentQuestion.stemImages.length" class="q-images">
+          <image
+            v-for="(url, i) in currentQuestion.stemImages"
+            :key="url + i"
+            :src="url"
+            mode="widthFix"
+            class="q-image"
+            @tap="previewImages(currentQuestion.stemImages, i)"
+          />
+        </view>
 
         <!-- 选项 -->
         <view
@@ -283,7 +301,16 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
           @tap="selectOption(opt)"
         >
           <view class="opt-key">{{ optionLabel(opt, currentQuestion.type) }}</view>
-          <view class="opt-content">{{ opt.content }}</view>
+          <view class="opt-content">
+            <view>{{ opt.content }}</view>
+            <image
+              v-if="opt.image"
+              :src="opt.image"
+              mode="widthFix"
+              class="opt-image"
+              @tap.stop="previewImages([opt.image])"
+            />
+          </view>
         </view>
 
         <!-- 多选确认 -->
@@ -304,6 +331,17 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
           </text>
         </view>
         <view v-if="feedback.analysis" class="fb-analysis">解析：{{ feedback.analysis }}</view>
+        <!-- 解析图片（FR-C08） -->
+        <view v-if="feedback.analysisImages && feedback.analysisImages.length" class="q-images">
+          <image
+            v-for="(url, i) in feedback.analysisImages"
+            :key="url + i"
+            :src="url"
+            mode="widthFix"
+            class="q-image"
+            @tap="previewImages(feedback.analysisImages, i)"
+          />
+        </view>
       </view>
 
       <!-- 底部导航 -->
@@ -469,6 +507,26 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
   font-weight: 600;
 }
 
+/* 题干/解析图片（FR-C08） */
+.q-images {
+  margin-top: 16rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.q-image {
+  width: 100%;
+  border-radius: 12rpx;
+}
+
+/* 选项图片（FR-C08） */
+.opt-image {
+  width: 320rpx;
+  margin-top: 12rpx;
+  border-radius: 10rpx;
+}
+
 .option {
   display: flex;
   align-items: center;
@@ -524,6 +582,9 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
 
 .opt-content {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   font-size: 28rpx;
   color: #3d4148;
   line-height: 1.5;

@@ -198,6 +198,7 @@
                 maxlength="2000"
                 show-word-limit
               />
+              <url-image-upload v-model="stemImageList" :limit="6" />
             </el-form-item>
           </el-col>
 
@@ -220,6 +221,10 @@
                   <el-input v-model="opt.content" :placeholder="`选项 ${opt.key} 内容`" maxlength="500" />
                   <el-checkbox v-model="opt.isCorrect">正确</el-checkbox>
                   <el-button link type="danger" icon="Delete" :disabled="optionList.length <= 2" @click="removeOption(index)" />
+                  <div class="option-image">
+                    <span class="option-image-label">图片</span>
+                    <url-image-upload v-model="opt.imageList" :limit="1" :size="56" />
+                  </div>
                 </div>
                 <el-button
                   plain
@@ -263,6 +268,7 @@
                 placeholder="请输入答案解析（学员刷题可见）"
                 maxlength="2000"
               />
+              <url-image-upload v-model="analysisImageList" :limit="6" />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -305,9 +311,28 @@
           <span class="preview-extra">v{{ previewDialog.question.version }}</span>
         </div>
         <div class="preview-stem">{{ previewDialog.question.stem }}</div>
+        <div v-if="previewStemImages.length" class="preview-images">
+          <el-image
+            v-for="(url, i) in previewStemImages"
+            :key="url + i"
+            :src="url"
+            fit="cover"
+            :preview-src-list="previewStemImages"
+            :initial-index="i"
+            preview-teleported
+          />
+        </div>
         <div v-if="previewOptions.length" class="preview-options">
           <div v-for="opt in previewOptions" :key="opt.key" class="preview-option" :class="{ 'is-correct': opt.isCorrect }">
             <span>{{ opt.key }}. {{ opt.content }}</span>
+            <el-image
+              v-if="opt.image"
+              :src="opt.image"
+              fit="cover"
+              :preview-src-list="[opt.image]"
+              preview-teleported
+              class="preview-option-image"
+            />
             <el-icon v-if="opt.isCorrect" class="correct-icon"><CircleCheck /></el-icon>
           </div>
         </div>
@@ -319,9 +344,20 @@
           <span class="preview-label">正确答案：</span>
           <span>{{ previewAnswerText }}</span>
         </div>
-        <div v-if="previewDialog.question.analysis" class="preview-analysis">
+        <div v-if="previewDialog.question.analysis || previewAnalysisImages.length" class="preview-analysis">
           <span class="preview-label">解析：</span>
           <span>{{ previewDialog.question.analysis }}</span>
+          <div v-if="previewAnalysisImages.length" class="preview-images">
+            <el-image
+              v-for="(url, i) in previewAnalysisImages"
+              :key="url + i"
+              :src="url"
+              fit="cover"
+              :preview-src-list="previewAnalysisImages"
+              :initial-index="i"
+              preview-teleported
+            />
+          </div>
         </div>
         <div v-if="previewDialog.question.source || previewDialog.question.syllabusVersion" class="preview-extra-row">
           <span v-if="previewDialog.question.source">来源：{{ previewDialog.question.source }}</span>
@@ -358,6 +394,7 @@ import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
 import { parseTime } from '@/utils/ruoyi';
+import UrlImageUpload from '@/components/UrlImageUpload/index.vue';
 
 const questionList = ref<QuestionVO[]>([]);
 const bankOptions = ref<QuestionBankVO[]>([]);
@@ -384,10 +421,15 @@ interface OptionEdit {
   key: string;
   content: string;
   isCorrect: boolean;
+  /** 选项图片（0/1 张，序列化时取首个 URL，FR-C08） */
+  imageList: string[];
 }
 const optionList = ref<OptionEdit[]>([]);
 const judgeAnswer = ref('');
 const shortAnswerList = ref<string[]>([]);
+/** 题干/解析图片 URL 列表（提交时序列化为 JSON 字符串，FR-C08） */
+const stemImageList = ref<string[]>([]);
+const analysisImageList = ref<string[]>([]);
 
 const initFormData: QuestionForm = {
   id: undefined,
@@ -436,6 +478,14 @@ const {
 
 /** 预览对话框 */
 const previewDialog = ref<{ visible: boolean; question?: QuestionVO }>({ visible: false });
+const previewStemImages = computed(() => {
+  const q = previewDialog.value.question;
+  return q?.stemImages ? (safeParseArray(q.stemImages) as string[]) : [];
+});
+const previewAnalysisImages = computed(() => {
+  const q = previewDialog.value.question;
+  return q?.analysisImages ? (safeParseArray(q.analysisImages) as string[]) : [];
+});
 const previewOptions = computed(() => {
   const q = previewDialog.value.question;
   if (!q?.optionsJson) return [];
@@ -529,7 +579,7 @@ watch(
 );
 /** 默认 4 个空选项 */
 const buildDefaultOptions = (): OptionEdit[] => {
-  return ['A', 'B', 'C', 'D'].map((key) => ({ key, content: '', isCorrect: false }));
+  return ['A', 'B', 'C', 'D'].map((key) => ({ key, content: '', isCorrect: false, imageList: [] }));
 };
 /** 重排选项 key */
 const reIndexOptions = () => {
@@ -538,7 +588,7 @@ const reIndexOptions = () => {
   });
 };
 const addOption = () => {
-  optionList.value.push({ key: '', content: '', isCorrect: false });
+  optionList.value.push({ key: '', content: '', isCorrect: false, imageList: [] });
   reIndexOptions();
 };
 const removeOption = (index: number) => {
@@ -560,6 +610,8 @@ const handleDialogClosed = () => {
   optionList.value = [];
   judgeAnswer.value = '';
   shortAnswerList.value = [];
+  stemImageList.value = [];
+  analysisImageList.value = [];
 };
 /** 搜索按钮操作 */
 const handleQuery = () => {
@@ -580,6 +632,8 @@ const handleAdd = () => {
   optionList.value = buildDefaultOptions();
   judgeAnswer.value = '';
   shortAnswerList.value = [];
+  stemImageList.value = [];
+  analysisImageList.value = [];
   form.value.type = 'SINGLE';
   openDialog('新增题目');
 };
@@ -602,9 +656,12 @@ const handleUpdate = async (row: QuestionVO) => {
     optionList.value = options.map((o) => ({
       key: o.key,
       content: o.content,
-      isCorrect: answerKeys.includes(o.key)
+      isCorrect: answerKeys.includes(o.key),
+      imageList: o.image ? [o.image] : []
     }));
   }
+  stemImageList.value = detail.stemImages ? (safeParseArray(detail.stemImages) as string[]) : [];
+  analysisImageList.value = detail.analysisImages ? (safeParseArray(detail.analysisImages) as string[]) : [];
   nextTick(() => {
     isRestoring.value = false;
   });
@@ -648,6 +705,8 @@ const validateExtra = (): string => {
 /** 序列化结构化编辑器到表单 */
 const serializeEditor = () => {
   const type = form.value.type;
+  form.value.stemImages = stemImageList.value.length ? JSON.stringify(stemImageList.value) : undefined;
+  form.value.analysisImages = analysisImageList.value.length ? JSON.stringify(analysisImageList.value) : undefined;
   if (type === 'JUDGE') {
     form.value.optionsJson = undefined;
     form.value.answerJson = JSON.stringify([judgeAnswer.value]);
@@ -659,7 +718,8 @@ const serializeEditor = () => {
       key: o.key,
       content: o.content.trim(),
       isCorrect: o.isCorrect,
-      sort: index + 1
+      sort: index + 1,
+      image: o.imageList[0] || null
     }));
     form.value.optionsJson = JSON.stringify(sorted);
     form.value.answerJson = JSON.stringify(sorted.filter((o) => o.isCorrect).map((o) => o.key));
@@ -720,6 +780,7 @@ onMounted(() => {
   .option-row {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 8px;
 
@@ -728,6 +789,20 @@ onMounted(() => {
       text-align: center;
       font-weight: 600;
       flex-shrink: 0;
+    }
+
+    .option-image {
+      flex-basis: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-left: 32px;
+
+      .option-image-label {
+        font-size: 12px;
+        color: var(--el-text-color-secondary);
+        flex-shrink: 0;
+      }
     }
   }
 
@@ -756,6 +831,28 @@ onMounted(() => {
     line-height: 1.7;
     margin-bottom: 12px;
     white-space: pre-wrap;
+  }
+
+  .preview-images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+
+    .el-image {
+      width: 72px;
+      height: 72px;
+      border-radius: 4px;
+      border: 1px solid var(--el-border-color-lighter);
+    }
+  }
+
+  .preview-option-image {
+    width: 48px;
+    height: 48px;
+    border-radius: 4px;
+    border: 1px solid var(--el-border-color-lighter);
+    flex-shrink: 0;
   }
 
   .preview-options {

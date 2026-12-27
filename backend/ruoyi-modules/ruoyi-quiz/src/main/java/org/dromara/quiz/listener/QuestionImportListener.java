@@ -175,6 +175,16 @@ public class QuestionImportListener extends AnalysisEventListener<QuestionImport
         question.setChapterId(chapterId);
         question.setType(type);
         question.setStem(StrUtil.trim(importVo.getStem()));
+        // 题干图片：多个 URL 用英文分号分隔，入库为 JSON 数组（FR-AI01）
+        if (StrUtil.isNotBlank(importVo.getStemImages())) {
+            List<String> images = new ArrayList<>();
+            for (String url : importVo.getStemImages().split(";")) {
+                if (StrUtil.isNotBlank(url)) {
+                    images.add(StrUtil.trim(url));
+                }
+            }
+            question.setStemImages(images.isEmpty() ? null : JsonUtils.toJsonString(images));
+        }
         question.setOptionsJson(optionList.isEmpty() ? null : JsonUtils.toJsonString(optionList));
         question.setAnswerJson(JsonUtils.toJsonString(answerKeys));
         question.setAnalysis(StrUtil.blankToDefault(importVo.getAnalysis(), null));

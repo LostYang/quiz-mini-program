@@ -42,6 +42,17 @@ public final class QuestionJsonUtils {
     }
 
     /**
+     * 解析图片 URL 数组（题干/解析图片，空安全，FR-C08）
+     */
+    public static List<String> parseImages(String imagesJson) {
+        if (StrUtil.isBlank(imagesJson)) {
+            return List.of();
+        }
+        List<String> list = JsonUtils.parseArray(imagesJson, String.class);
+        return list == null ? List.of() : list.stream().filter(StrUtil::isNotBlank).toList();
+    }
+
+    /**
      * 客观题判分：集合完全相等才判对（多选全对才得分）
      */
     public static boolean judge(List<String> correctAnswer, List<String> userAnswer) {

@@ -45,7 +45,12 @@ public class Question extends QuizEntity {
     private String stem;
 
     /**
-     * 选项数组 [{key,content,isCorrect,sort}]
+     * 题干图片 URL 数组（JSON 字符串，如 ["https://..."]，FR-C08）
+     */
+    private String stemImages;
+
+    /**
+     * 选项数组 [{key,content,isCorrect,sort,image}]
      */
     private String optionsJson;
 
@@ -58,6 +63,11 @@ public class Question extends QuizEntity {
      * 解析（富文本）
      */
     private String analysis;
+
+    /**
+     * 解析图片 URL 数组（JSON 字符串，FR-C08）
+     */
+    private String analysisImages;
 
     /**
      * 难度：EASY 简单 / MEDIUM 中等 / HARD 困难

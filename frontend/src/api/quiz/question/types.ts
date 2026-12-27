@@ -6,6 +6,8 @@ export interface QuestionOption {
   content: string;
   isCorrect?: boolean;
   sort?: number;
+  /** 选项图片 URL（设备图/安全标识图，FR-C08） */
+  image?: string;
 }
 
 export interface QuestionVO extends BaseEntity {
@@ -15,11 +17,15 @@ export interface QuestionVO extends BaseEntity {
   /** JUDGE 判断 / SINGLE 单选 / MULTI 多选 / CASE 案例 / SHORT_ANSWER 简答 */
   type: string;
   stem: string;
-  /** 选项数组 JSON 字符串 [{key,content,isCorrect,sort}] */
+  /** 题干图片 URL 数组 JSON 字符串（FR-C08） */
+  stemImages?: string;
+  /** 选项数组 JSON 字符串 [{key,content,isCorrect,sort,image}] */
   optionsJson?: string;
   /** 答案数组 JSON 字符串：单选 ["A"]、多选 ["A","B"]、判断 ["R"]/["W"]、简答参考答案数组 */
   answerJson?: string;
   analysis?: string;
+  /** 解析图片 URL 数组 JSON 字符串（FR-C08） */
+  analysisImages?: string;
   /** EASY 简单 / MEDIUM 中等 / HARD 困难 */
   difficulty: string;
   source?: string;
@@ -46,9 +52,11 @@ export interface QuestionForm {
   chapterId?: string | number;
   type: string;
   stem: string;
+  stemImages?: string;
   optionsJson?: string;
   answerJson?: string;
   analysis?: string;
+  analysisImages?: string;
   difficulty?: string;
   source?: string;
   syllabusVersion?: string;

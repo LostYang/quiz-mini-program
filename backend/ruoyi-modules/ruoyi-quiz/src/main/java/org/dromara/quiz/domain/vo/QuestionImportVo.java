@@ -45,6 +45,12 @@ public class QuestionImportVo implements Serializable {
     private String stem;
 
     /**
+     * 题干图片 URL（可空，多张用英文分号分隔，FR-AI01）
+     */
+    @ExcelProperty(value = "图片URL")
+    private String stemImages;
+
+    /**
      * 选项，格式：A.选项内容;B.选项内容（判断题留空）
      */
     @ExcelProperty(value = "选项")

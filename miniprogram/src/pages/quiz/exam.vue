@@ -175,6 +175,13 @@ function optionLabel(opt, type) {
   return opt.key
 }
 
+// 图片预览放大（FR-C08）
+function previewImages(urls, current = 0) {
+  const list = (urls || []).filter(Boolean)
+  if (!list.length) return
+  uni.previewImage({ urls: list, current: list[current] || list[0] })
+}
+
 // 已答选中态（多选看草稿）
 function optionClass(opt, q) {
   const mine =
@@ -207,6 +214,17 @@ const timeDanger = computed(() => remaining.value <= 300)
           <view v-if="currentQuestion.type === 'MULTI'" class="q-multi-tip">多选</view>
         </view>
         <view class="q-stem">{{ currentQuestion.stem }}</view>
+        <!-- 题干图片（FR-C08） -->
+        <view v-if="currentQuestion.stemImages && currentQuestion.stemImages.length" class="q-images">
+          <image
+            v-for="(url, i) in currentQuestion.stemImages"
+            :key="url + i"
+            :src="url"
+            mode="widthFix"
+            class="q-image"
+            @tap="previewImages(currentQuestion.stemImages, i)"
+          />
+        </view>
 
         <view
           v-for="opt in currentQuestion.options"
@@ -216,7 +234,16 @@ const timeDanger = computed(() => remaining.value <= 300)
           @tap="selectOption(opt)"
         >
           <view class="opt-key">{{ optionLabel(opt, currentQuestion.type) }}</view>
-          <view class="opt-content">{{ opt.content }}</view>
+          <view class="opt-content">
+            <view>{{ opt.content }}</view>
+            <image
+              v-if="opt.image"
+              :src="opt.image"
+              mode="widthFix"
+              class="opt-image"
+              @tap.stop="previewImages([opt.image])"
+            />
+          </view>
         </view>
 
         <view
@@ -336,6 +363,26 @@ const timeDanger = computed(() => remaining.value <= 300)
   font-weight: 600;
 }
 
+/* 题干图片（FR-C08） */
+.q-images {
+  margin-top: 16rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.q-image {
+  width: 100%;
+  border-radius: 12rpx;
+}
+
+/* 选项图片（FR-C08） */
+.opt-image {
+  width: 320rpx;
+  margin-top: 12rpx;
+  border-radius: 10rpx;
+}
+
 .option {
   display: flex;
   align-items: center;
@@ -371,6 +418,9 @@ const timeDanger = computed(() => remaining.value <= 300)
 
 .opt-content {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   font-size: 28rpx;
   color: #3d4148;
   line-height: 1.5;

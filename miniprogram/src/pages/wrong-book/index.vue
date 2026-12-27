@@ -115,6 +115,13 @@ function goLogin() {
 }
 
 const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
+
+// 图片预览放大（FR-C08）
+function previewImages(urls) {
+  const list = (urls || []).filter(Boolean)
+  if (!list.length) return
+  uni.previewImage({ urls: list })
+}
 </script>
 
 <template>
@@ -175,7 +182,16 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
             v-for="opt in (item.question && item.question.options) || []"
             :key="opt.key"
             class="opt-row"
-          >{{ opt.key }}. {{ opt.content }}</view>
+          >
+            <view>{{ opt.key }}. {{ opt.content }}</view>
+            <image
+              v-if="opt.image"
+              :src="opt.image"
+              mode="widthFix"
+              class="opt-img"
+              @tap="previewImages([opt.image])"
+            />
+          </view>
           <view class="card-actions">
             <view class="mini-btn primary" @tap="markMastered(item)">标记已掌握</view>
           </view>
@@ -341,6 +357,13 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
   color: #3d4148;
   padding: 8rpx 0;
   line-height: 1.6;
+}
+
+/* 选项图片（FR-C08） */
+.opt-img {
+  width: 320rpx;
+  margin-top: 10rpx;
+  border-radius: 10rpx;
 }
 
 .card-actions {

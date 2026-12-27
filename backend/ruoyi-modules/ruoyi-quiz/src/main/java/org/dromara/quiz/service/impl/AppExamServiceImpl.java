@@ -359,9 +359,11 @@ public class AppExamServiceImpl implements IAppExamService {
                 snapshot.setId(question.getId());
                 snapshot.setType(question.getType());
                 snapshot.setStem(question.getStem());
+                snapshot.setStemImages(QuestionJsonUtils.parseImages(question.getStemImages()));
                 snapshot.setOptions(QuestionJsonUtils.parseOptions(question.getOptionsJson()));
                 snapshot.setAnswer(QuestionJsonUtils.parseAnswer(question.getAnswerJson()));
                 snapshot.setAnalysis(question.getAnalysis());
+                snapshot.setAnalysisImages(QuestionJsonUtils.parseImages(question.getAnalysisImages()));
                 snapshot.setScore(rule.getScorePerQuestion());
                 snapshot.setDifficulty(question.getDifficulty());
                 questions.add(snapshot);
@@ -465,6 +467,7 @@ public class AppExamServiceImpl implements IAppExamService {
             report.setQuestionId(q.getId());
             report.setType(q.getType());
             report.setStem(q.getStem());
+            report.setStemImages(q.getStemImages() == null ? List.of() : q.getStemImages());
             report.setOptions(q.getOptions());
             report.setUserAnswer(userAnswer);
             report.setCorrectAnswer(q.getAnswer());
@@ -472,6 +475,7 @@ public class AppExamServiceImpl implements IAppExamService {
             report.setScore(answer == null ? 0 : answer.getScore());
             report.setFullScore(q.getScore());
             report.setAnalysis(q.getAnalysis());
+            report.setAnalysisImages(q.getAnalysisImages() == null ? List.of() : q.getAnalysisImages());
             questionReports.add(report);
         }
         vo.setQuestionCount(total);
@@ -511,6 +515,7 @@ public class AppExamServiceImpl implements IAppExamService {
         vo.setChapterId(null);
         vo.setType(q.getType());
         vo.setStem(q.getStem());
+        vo.setStemImages(q.getStemImages() == null ? List.of() : q.getStemImages());
         vo.setDifficulty(q.getDifficulty());
         vo.setOptions(q.getOptions() == null ? List.of() : q.getOptions());
         return vo;

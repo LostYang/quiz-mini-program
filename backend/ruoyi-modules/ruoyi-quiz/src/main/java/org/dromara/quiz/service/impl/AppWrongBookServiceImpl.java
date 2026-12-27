@@ -122,6 +122,7 @@ public class AppWrongBookServiceImpl implements IAppWrongBookService {
         vo.setChapterId(question.getChapterId());
         vo.setType(question.getType());
         vo.setStem(question.getStem());
+        vo.setStemImages(QuestionJsonUtils.parseImages(question.getStemImages()));
         vo.setDifficulty(question.getDifficulty());
         vo.setOptions(QuestionJsonUtils.parseOptions(question.getOptionsJson()));
         return vo;

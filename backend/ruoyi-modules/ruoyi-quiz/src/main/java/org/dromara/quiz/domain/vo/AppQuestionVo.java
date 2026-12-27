@@ -42,6 +42,11 @@ public class AppQuestionVo implements Serializable {
     private String stem;
 
     /**
+     * 题干图片 URL 列表（FR-C08，无图为空数组）
+     */
+    private List<String> stemImages;
+
+    /**
      * 难度：EASY / MEDIUM / HARD
      */
     private String difficulty;

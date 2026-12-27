@@ -47,6 +47,11 @@ public class ExamPaperSnapshot implements Serializable {
         private String stem;
 
         /**
+         * 题干图片 URL 列表（FR-C08）
+         */
+        private List<String> stemImages;
+
+        /**
          * 选项列表
          */
         private List<QuestionOption> options;
@@ -60,6 +65,11 @@ public class ExamPaperSnapshot implements Serializable {
          * 解析
          */
         private String analysis;
+
+        /**
+         * 解析图片 URL 列表（FR-C08）
+         */
+        private List<String> analysisImages;
 
         /**
          * 该题分值

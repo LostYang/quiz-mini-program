@@ -41,6 +41,11 @@ public class AppPracticeAnswerVo implements Serializable {
     private String analysis;
 
     /**
+     * 解析图片 URL 列表（FR-C08，无图为空数组）
+     */
+    private List<String> analysisImages;
+
+    /**
      * 本次总题数
      */
     private Integer total;

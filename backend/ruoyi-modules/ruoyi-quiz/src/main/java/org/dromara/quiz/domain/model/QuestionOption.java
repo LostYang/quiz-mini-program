@@ -37,4 +37,9 @@ public class QuestionOption implements Serializable {
      * 排序号
      */
     private Integer sort;
+
+    /**
+     * 选项图片 URL（设备图/安全标识图，可空，FR-C08）
+     */
+    private String image;
 }

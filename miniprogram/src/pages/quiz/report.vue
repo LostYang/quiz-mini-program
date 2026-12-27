@@ -34,6 +34,13 @@ function answerText(list) {
   return list.join('')
 }
 
+// 图片预览放大（FR-C08）
+function previewImages(urls, current = 0) {
+  const list = (urls || []).filter(Boolean)
+  if (!list.length) return
+  uni.previewImage({ urls: list, current: list[current] || list[0] })
+}
+
 // 选项状态：正确答案绿、我的错选红
 function optionClass(opt, q) {
   const mine = q.userAnswer || []
@@ -97,6 +104,17 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
             <view class="rq-score">{{ q.score }}/{{ q.fullScore }} 分</view>
           </view>
           <view class="rq-stem">{{ i + 1 }}. {{ q.stem }}</view>
+          <!-- 题干图片（FR-C08） -->
+          <view v-if="q.stemImages && q.stemImages.length" class="rq-images">
+            <image
+              v-for="(url, j) in q.stemImages"
+              :key="url + j"
+              :src="url"
+              mode="widthFix"
+              class="rq-image"
+              @tap="previewImages(q.stemImages, j)"
+            />
+          </view>
 
           <view
             v-for="opt in q.options"
@@ -105,7 +123,16 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
             :class="optionClass(opt, q)"
           >
             <text class="rq-opt-key">{{ opt.key }}</text>
-            <text class="rq-opt-content">{{ opt.content }}</text>
+            <view class="rq-opt-body">
+              <text class="rq-opt-content">{{ opt.content }}</text>
+              <image
+                v-if="opt.image"
+                :src="opt.image"
+                mode="widthFix"
+                class="rq-opt-image"
+                @tap.stop="previewImages([opt.image])"
+              />
+            </view>
           </view>
 
           <view class="rq-answer">
@@ -117,6 +144,17 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
             </text>
           </view>
           <view v-if="q.analysis" class="rq-analysis">解析：{{ q.analysis }}</view>
+          <!-- 解析图片（FR-C08） -->
+          <view v-if="q.analysisImages && q.analysisImages.length" class="rq-images">
+            <image
+              v-for="(url, j) in q.analysisImages"
+              :key="url + j"
+              :src="url"
+              mode="widthFix"
+              class="rq-image"
+              @tap="previewImages(q.analysisImages, j)"
+            />
+          </view>
         </view>
       </view>
 
@@ -296,6 +334,33 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
   color: #26282c;
   font-weight: 600;
   line-height: 1.6;
+}
+
+/* 题干/解析图片（FR-C08） */
+.rq-images {
+  margin-top: 14rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+
+.rq-image {
+  width: 100%;
+  border-radius: 12rpx;
+}
+
+/* 选项图片（FR-C08） */
+.rq-opt-image {
+  width: 320rpx;
+  margin-top: 10rpx;
+  border-radius: 10rpx;
+}
+
+.rq-opt-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .rq-option {

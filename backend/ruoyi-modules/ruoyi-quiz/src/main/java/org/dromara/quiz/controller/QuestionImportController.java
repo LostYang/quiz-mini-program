@@ -132,6 +132,7 @@ public class QuestionImportController extends BaseController {
             exportVo.setChapterName(question.getChapterId() == null ? null : chapterNameMap.get(question.getChapterId()));
             exportVo.setType(TYPE_MAPPING.get(question.getType()));
             exportVo.setStem(question.getStem());
+            exportVo.setStemImages(buildImagesText(question.getStemImages()));
             exportVo.setOptions(buildOptionsText(question.getOptionsJson()));
             exportVo.setAnswer(buildAnswerText(question.getAnswerJson()));
             exportVo.setAnalysis(question.getAnalysis());
@@ -161,6 +162,23 @@ public class QuestionImportController extends BaseController {
             text.append(option.getStr("key")).append(".").append(option.getStr("content"));
         }
         return text.toString();
+    }
+
+    /**
+     * 题干图片 JSON 数组还原为分号分隔 URL 文本。
+     *
+     * @param stemImages 题干图片 JSON 数组字符串
+     * @return 图片 URL 文本（无图返回 null）
+     */
+    private String buildImagesText(String stemImages) {
+        if (StrUtil.isBlank(stemImages)) {
+            return null;
+        }
+        List<String> images = JsonUtils.parseArray(stemImages, String.class);
+        if (CollUtil.isEmpty(images)) {
+            return null;
+        }
+        return String.join(";", images);
     }
 
     /**

@@ -111,6 +111,11 @@ public class AppExamReportVo implements Serializable {
         private String stem;
 
         /**
+         * 题干图片 URL 列表（FR-C08，无图为空数组）
+         */
+        private List<String> stemImages;
+
+        /**
          * 选项列表
          */
         private List<QuestionOption> options;
@@ -144,5 +149,10 @@ public class AppExamReportVo implements Serializable {
          * 解析
          */
         private String analysis;
+
+        /**
+         * 解析图片 URL 列表（FR-C08，无图为空数组）
+         */
+        private List<String> analysisImages;
     }
 }
