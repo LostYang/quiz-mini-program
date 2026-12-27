@@ -2,7 +2,9 @@ package org.dromara.quiz.service;
 
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.core.domain.PageResult;
+import org.dromara.quiz.domain.bo.BatchGrantBo;
 import org.dromara.quiz.domain.bo.EnrollmentBo;
+import org.dromara.quiz.domain.vo.BatchGrantResultVo;
 import org.dromara.quiz.domain.vo.EnrollmentVo;
 
 /**
@@ -36,6 +38,15 @@ public interface IEnrollmentService {
      * @return true 开通成功；false 已拥有
      */
     boolean manualGrant(EnrollmentBo bo);
+
+    /**
+     * 批量开通（FR-AU05）：按手机号名单开通指定课程。
+     * 手机号需学员已在小程序绑定；逐条独立处理，失败条不阻断整批
+     *
+     * @param bo 批量开通参数（courseId/source/phones，上限 500）
+     * @return 逐条处理结果汇总
+     */
+    BatchGrantResultVo batchGrant(BatchGrantBo bo);
 
     /**
      * 管理端回收授权（ACTIVE -> REVOKED，记录原因）

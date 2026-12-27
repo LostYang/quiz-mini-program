@@ -9,12 +9,17 @@ import org.dromara.common.core.exception.ServiceException;
 import org.dromara.common.core.utils.MapstructUtils;
 import org.dromara.common.mybatis.core.page.PageQuery;
 import org.dromara.common.core.domain.PageResult;
+import org.dromara.quiz.domain.AppUser;
 import org.dromara.quiz.domain.Course;
 import org.dromara.quiz.domain.CourseEnrollment;
+import org.dromara.quiz.domain.bo.BatchGrantBo;
 import org.dromara.quiz.domain.bo.EnrollmentBo;
+import org.dromara.quiz.domain.vo.BatchGrantItemVo;
+import org.dromara.quiz.domain.vo.BatchGrantResultVo;
 import org.dromara.quiz.domain.vo.EnrollmentVo;
 import org.dromara.quiz.enums.EnrollmentSource;
 import org.dromara.quiz.enums.EnrollmentStatus;
+import org.dromara.quiz.mapper.AppUserMapper;
 import org.dromara.quiz.mapper.CourseEnrollmentMapper;
 import org.dromara.quiz.mapper.CourseMapper;
 import org.dromara.quiz.service.IEnrollmentService;
@@ -22,7 +27,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 课程授权Service实现（权限核心）
@@ -37,6 +44,7 @@ public class EnrollmentServiceImpl implements IEnrollmentService {
 
     private final CourseEnrollmentMapper enrollmentMapper;
     private final CourseMapper courseMapper;
+    private final AppUserMapper appUserMapper;
 
     @Override
     public boolean isActive(Long userId, Long courseId) {
@@ -93,6 +101,72 @@ public class EnrollmentServiceImpl implements IEnrollmentService {
         }
         grant(bo.getUserId(), bo.getCourseId(), bo.getSource(), null, null);
         return true;
+    }
+
+    @Override
+    public BatchGrantResultVo batchGrant(BatchGrantBo bo) {
+        if (courseMapper.selectById(bo.getCourseId()) == null) {
+            throw new ServiceException("课程不存在");
+        }
+        // 来源合法性校验（复用手动开通的可选来源）
+        String source = bo.getSource();
+        if (!EnrollmentSource.OFFLINE.getCode().equals(source)
+            && !EnrollmentSource.GIFT.getCode().equals(source)
+            && !EnrollmentSource.MANUAL.getCode().equals(source)) {
+            throw new ServiceException("开通来源仅支持线下收费/赠课/人工调整");
+        }
+        BatchGrantResultVo result = new BatchGrantResultVo();
+        List<BatchGrantItemVo> items = result.getItems();
+        // 名单规整：去空格、去空行、按出现顺序去重
+        Set<String> phones = new LinkedHashSet<>();
+        for (String raw : bo.getPhones() == null ? List.<String>of() : bo.getPhones()) {
+            if (raw == null) {
+                continue;
+            }
+            String phone = raw.trim();
+            if (!phone.isEmpty()) {
+                phones.add(phone);
+            }
+        }
+        for (String phone : phones) {
+            BatchGrantItemVo item = new BatchGrantItemVo();
+            item.setPhone(phone);
+            items.add(item);
+            List<AppUser> users = appUserMapper.selectList(Wrappers.lambdaQuery(AppUser.class)
+                .eq(AppUser::getPhone, phone));
+            if (users.isEmpty()) {
+                item.setStatus("NOT_FOUND");
+                item.setReason("该手机号未注册或未在小程序绑定，请先让学员绑定手机号");
+                continue;
+            }
+            if (users.size() > 1) {
+                item.setStatus("DUPLICATE");
+                item.setReason("该手机号对应多名学员，请改用单条手动开通");
+                continue;
+            }
+            AppUser user = users.get(0);
+            item.setUserId(user.getId());
+            try {
+                if (isActive(user.getId(), bo.getCourseId())) {
+                    item.setStatus("ALREADY");
+                    item.setReason("已拥有该课程，跳过");
+                } else {
+                    grant(user.getId(), bo.getCourseId(), source, null, null);
+                    item.setStatus("GRANTED");
+                    item.setReason("开通成功");
+                }
+            } catch (Exception e) {
+                item.setStatus("ERROR");
+                item.setReason(e.getMessage() == null ? "开通失败" : e.getMessage());
+            }
+        }
+        result.setTotal(items.size());
+        result.setGranted((int) items.stream().filter(i -> "GRANTED".equals(i.getStatus())).count());
+        result.setSkipped((int) items.stream().filter(i -> "ALREADY".equals(i.getStatus())).count());
+        result.setFailed((int) items.stream().filter(
+            i -> "NOT_FOUND".equals(i.getStatus()) || "DUPLICATE".equals(i.getStatus()) || "ERROR".equals(i.getStatus())
+        ).count());
+        return result;
     }
 
     @Override

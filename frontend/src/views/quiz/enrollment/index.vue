@@ -48,6 +48,9 @@
             <el-button v-hasPermi="['quiz:enrollment:add']" type="primary" plain icon="Plus" @click="handleGrant">
               手动开通
             </el-button>
+            <el-button v-hasPermi="['quiz:enrollment:add']" type="success" plain icon="Upload" @click="handleBatchOpen">
+              批量开通
+            </el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
@@ -148,6 +151,85 @@
       </template>
     </el-dialog>
 
+    <!-- 批量开通对话框（FR-AU05：粘贴名单或 Excel 导入） -->
+    <el-dialog v-model="batchDialog.visible" title="批量开通学员" width="680px" append-to-body destroy-on-close>
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="适用场景：企业团报、线下开班、赠课。按学员已绑定的手机号开通指定课程；逐条独立处理，失败条不阻断整批。"
+        class="grant-alert"
+      />
+      <el-form ref="batchFormRef" :model="batchForm" :rules="batchRules" label-width="90px">
+        <el-form-item label="课程" prop="courseId">
+          <el-select v-model="batchForm.courseId" placeholder="请选择课程" filterable style="width: 100%">
+            <el-option v-for="c in courseOptions" :key="c.id" :label="c.name" :value="c.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="开通来源" prop="source">
+          <el-select v-model="batchForm.source" style="width: 100%">
+            <el-option label="线下收费（团报/开班）" value="OFFLINE" />
+            <el-option label="赠课" value="GIFT" />
+            <el-option label="人工调整" value="MANUAL" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="开通名单">
+          <el-tabs v-model="batchDialog.tab" class="batch-tabs">
+            <el-tab-pane label="Excel 导入" name="excel">
+              <div class="batch-upload">
+                <el-upload
+                  ref="batchUploadRef"
+                  :auto-upload="false"
+                  :limit="1"
+                  accept=".xlsx,.xls"
+                  :on-change="handleFileChange"
+                  :on-remove="() => (batchFile = undefined)"
+                >
+                  <template #trigger>
+                    <el-button type="primary" plain icon="Upload">选择 Excel 文件</el-button>
+                  </template>
+                  <el-button link type="primary" icon="Download" class="tpl-btn" @click="downloadTemplate">下载模板</el-button>
+                </el-upload>
+                <div class="upload-tip">模板仅一列「手机号」，每行一个；未绑手机号的学员会标记失败</div>
+              </div>
+            </el-tab-pane>
+            <el-tab-pane label="粘贴手机号" name="text">
+              <el-input
+                v-model="batchForm.phoneText"
+                type="textarea"
+                :rows="6"
+                placeholder="每行一个手机号，也可用逗号分隔；单批最多 500 个"
+              />
+            </el-tab-pane>
+          </el-tabs>
+        </el-form-item>
+      </el-form>
+      <!-- 处理结果 -->
+      <div v-if="batchResult" class="batch-result">
+        <div class="result-summary">
+          <el-tag type="info">共 {{ batchResult.total }} 条</el-tag>
+          <el-tag type="success">新开通 {{ batchResult.granted }}</el-tag>
+          <el-tag type="warning">已拥有 {{ batchResult.skipped }}</el-tag>
+          <el-tag type="danger">失败 {{ batchResult.failed }}</el-tag>
+        </div>
+        <el-table :data="batchResult.items" border max-height="260" size="small">
+          <el-table-column label="手机号" prop="phone" width="130" />
+          <el-table-column label="结果" align="center" width="120">
+            <template #default="scope">
+              <el-tag :type="statusTag(scope.row.status)" size="small">{{ statusText(scope.row.status) }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="说明" prop="reason" :show-overflow-tooltip="true" />
+        </el-table>
+      </div>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" :loading="batchDialog.submitting" @click="submitBatch">开始开通</el-button>
+          <el-button @click="batchDialog.visible = false">关 闭</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
     <!-- 回收对话框 -->
     <el-dialog v-model="revokeDialog.visible" title="回收课程授权" width="520px" append-to-body destroy-on-close>
       <el-alert
@@ -179,14 +261,15 @@
 </template>
 
 <script setup name="QuizEnrollment" lang="ts">
-import { grantEnrollment, listEnrollment, revokeEnrollment } from '@/api/quiz/enrollment';
-import type { EnrollmentForm, EnrollmentQuery, EnrollmentVO } from '@/api/quiz/enrollment/types';
+import { batchGrantEnrollment, batchImportEnrollment, grantEnrollment, listEnrollment, revokeEnrollment } from '@/api/quiz/enrollment';
+import type { BatchGrantResultVO, EnrollmentForm, EnrollmentQuery, EnrollmentVO } from '@/api/quiz/enrollment/types';
 import { listCourse } from '@/api/quiz/course';
 import type { CourseQuery, CourseVO } from '@/api/quiz/course/types';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
+import { download } from '@/utils/request';
 import { parseTime } from '@/utils/ruoyi';
 
 const enrollmentList = ref<EnrollmentVO[]>([]);
@@ -288,6 +371,84 @@ const submitGrant = () => {
     }
   });
 };
+/** 批量开通（FR-AU05：Excel 导入 / 粘贴手机号） */
+const batchDialog = reactive({ visible: false, tab: 'excel', submitting: false });
+const batchFormRef = ref<ElFormInstance>();
+const batchForm = reactive<{ courseId: string | number | undefined; source: string; phoneText: string }>({
+  courseId: undefined,
+  source: 'OFFLINE',
+  phoneText: ''
+});
+const batchRules = {
+  courseId: [{ required: true, message: '请选择课程', trigger: 'change' }],
+  source: [{ required: true, message: '请选择开通来源', trigger: 'change' }]
+};
+const batchFile = ref<File | undefined>(undefined);
+const batchResult = ref<BatchGrantResultVO | undefined>(undefined);
+const handleBatchOpen = () => {
+  Object.assign(batchForm, { courseId: undefined, source: 'OFFLINE', phoneText: '' });
+  batchFile.value = undefined;
+  batchResult.value = undefined;
+  batchDialog.tab = 'excel';
+  batchDialog.visible = true;
+};
+/** 选择 Excel 文件（不自传，提交时统一处理） */
+const handleFileChange = (file: any) => {
+  batchFile.value = file?.raw;
+};
+/** 下载批量开通模板（单列手机号） */
+const downloadTemplate = () => {
+  download('/quiz/enrollment/batch/template', {}, `批量开通模板_${new Date().getTime()}.xlsx`);
+};
+/** 提交批量开通：Excel 走 FormData 上传，粘贴文本按换行/逗号解析 */
+const submitBatch = () => {
+  batchFormRef.value?.validate(async (valid: boolean) => {
+    if (!valid) return;
+    if (batchDialog.tab === 'excel' && !batchFile.value) {
+      modal.msgWarning('请先选择 Excel 文件');
+      return;
+    }
+    let phones: string[] = [];
+    if (batchDialog.tab === 'text') {
+      phones = batchForm.phoneText
+        .split(/[\n,，;；\s]+/)
+        .map((p) => p.trim())
+        .filter((p) => p.length > 0);
+      if (!phones.length) {
+        modal.msgWarning('请先填写手机号名单');
+        return;
+      }
+      if (phones.length > 500) {
+        modal.msgWarning('单批最多 500 个手机号，请分批提交');
+        return;
+      }
+    }
+    batchDialog.submitting = true;
+    try {
+      let res;
+      if (batchDialog.tab === 'excel') {
+        const formData = new FormData();
+        formData.append('file', batchFile.value!);
+        formData.append('courseId', String(batchForm.courseId));
+        formData.append('source', batchForm.source);
+        res = await batchImportEnrollment(formData);
+      } else {
+        res = await batchGrantEnrollment({ courseId: batchForm.courseId!, source: batchForm.source, phones });
+      }
+      batchResult.value = res.data;
+      const r = res.data;
+      modal.msgSuccess(`处理完成：新开通 ${r.granted} 条，已拥有 ${r.skipped} 条，失败 ${r.failed} 条`);
+      await getList();
+    } finally {
+      batchDialog.submitting = false;
+    }
+  });
+};
+/** 结果状态标签 */
+const statusText = (status: string) =>
+  ({ GRANTED: '已开通', ALREADY: '已拥有', NOT_FOUND: '未找到学员', DUPLICATE: '手机号对应多人', ERROR: '失败' } as Record<string, string>)[status] || status;
+const statusTag = (status: string) =>
+  status === 'GRANTED' ? 'success' : status === 'ALREADY' ? 'warning' : 'danger';
 /** 回收授权 */
 const handleRevoke = (row: EnrollmentVO) => {
   Object.assign(revokeForm, {
@@ -326,6 +487,36 @@ onMounted(() => {
 @use '@/assets/styles/components/page-shell' as pageShell;
 
 @include pageShell.table-crud-page;
+
+.batch-tabs {
+  width: 100%;
+}
+
+.batch-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tpl-btn {
+  margin-left: 12px;
+}
+
+.upload-tip {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.batch-result {
+  margin-top: 12px;
+}
+
+.result-summary {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
 
 .grant-alert {
   margin-bottom: 16px;

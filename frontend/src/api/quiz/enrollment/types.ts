@@ -31,3 +31,21 @@ export interface EnrollmentForm {
   /** 回收原因（回收时必填） */
   revokedReason: string | undefined;
 }
+
+/** 批量开通结果条目（FR-AU05） */
+export interface BatchGrantItemVO {
+  phone: string;
+  userId: string | number | undefined;
+  /** GRANTED 已开通 / ALREADY 已拥有 / NOT_FOUND 未找到学员 / DUPLICATE 手机号对应多人 / ERROR 失败 */
+  status: string;
+  reason: string;
+}
+
+/** 批量开通结果汇总（FR-AU05） */
+export interface BatchGrantResultVO {
+  total: number;
+  granted: number;
+  skipped: number;
+  failed: number;
+  items: BatchGrantItemVO[];
+}
