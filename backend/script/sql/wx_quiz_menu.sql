@@ -101,3 +101,12 @@ insert into sys_menu values(1761500000000000128, '题目新增', 176150000000000
 insert into sys_menu values(1761500000000000129, '题目修改', 1761500000000000052, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:question:edit', '#', '', '', 103, 1, sysdate(), null, null, '已发布内容变更自动升版留痕，含状态变更');
 insert into sys_menu values(1761500000000000130, '题目删除', 1761500000000000052, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:question:remove', '#', '', '', 103, 1, sysdate(), null, null, '批量删除');
 insert into sys_menu values(1761500000000000131, '题目导出', 1761500000000000053, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:question:export', '#', '', '', 103, 1, sysdate(), null, null, '按条件导出 Excel');
+--   批次③：订单管理（075）/ 学员管理（071）/ 考试记录（055，列表权限由菜单本身携带）
+delete from sys_menu where menu_id between 1761500000000000132 and 1761500000000000138;
+insert into sys_menu values(1761500000000000132, '订单查询', 1761500000000000075, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:order:query', '#', '', '', 103, 1, sysdate(), null, null, '含订单详情与支付流水');
+insert into sys_menu values(1761500000000000133, '订单导出', 1761500000000000075, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:order:export', '#', '', '', 103, 1, sysdate(), null, null, '按筛选条件导出对账 Excel');
+insert into sys_menu values(1761500000000000134, '线下收款登记', 1761500000000000075, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:order:confirm', '#', '', '', 103, 1, sysdate(), null, null, '线下渠道订单登记收款并开通授权');
+insert into sys_menu values(1761500000000000135, '学员查询', 1761500000000000071, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:student:query', '#', '', '', 103, 1, sysdate(), null, null, '含学员详情与课程授权列表');
+insert into sys_menu values(1761500000000000136, '学员编辑', 1761500000000000071, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:student:edit', '#', '', '', 103, 1, sysdate(), null, null, '资料维护与账号禁用/启用');
+insert into sys_menu values(1761500000000000137, '考试记录查询', 1761500000000000055, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:examRecord:query', '#', '', '', 103, 1, sysdate(), null, null, '含作答明细查看');
+insert into sys_menu values(1761500000000000138, '考试记录导出', 1761500000000000055, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:examRecord:export', '#', '', '', 103, 1, sysdate(), null, null, '按筛选条件导出成绩 Excel');
