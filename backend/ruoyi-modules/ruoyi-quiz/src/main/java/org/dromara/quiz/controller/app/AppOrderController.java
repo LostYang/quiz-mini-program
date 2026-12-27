@@ -11,7 +11,9 @@ import org.dromara.common.web.core.BaseController;
 import org.dromara.quiz.domain.bo.OrderCreateBo;
 import org.dromara.quiz.domain.vo.AppOrderDetailVo;
 import org.dromara.quiz.domain.vo.AppOrderVo;
+import org.dromara.quiz.domain.vo.AppPayParamsVo;
 import org.dromara.quiz.service.IAppOrderService;
+import org.dromara.quiz.service.IVirtualPaymentService;
 import org.dromara.quiz.utils.AppUserContext;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,8 +26,10 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 小程序端-课程订单与支付（需求 §6.11 / §8.5）
  * <p>
- * 支付说明：生产环境客户端调 wx.requestVirtualPayment 后由服务端回调/查单驱动订单 PAID；
- * 联调模式（quiz.pay.mock-enabled=true）下 POST /{id}/pay 直接模拟支付成功并发放授权。
+ * 支付链路：
+ * 1. 联调模式（quiz.pay.mock-enabled=true）：POST /{id}/pay 直接模拟支付成功并发放授权；
+ * 2. 生产模式：POST /{id}/pay/params 获取支付参数（服务端签名）→ 客户端 wx.requestVirtualPayment
+ *    → POST /{id}/pay/confirm 查单确认；发货推送回调见 AppPayNotifyController。
  *
  * @author quiz
  */
@@ -36,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AppOrderController extends BaseController {
 
     private final IAppOrderService appOrderService;
+    private final IVirtualPaymentService virtualPaymentService;
 
     /**
      * 下单（FR-I04）：收费课程校验 + 待支付订单复用（继续支付）
@@ -54,6 +59,28 @@ public class AppOrderController extends BaseController {
     @PostMapping("/{id}/pay")
     public R<AppOrderVo> pay(@PathVariable Long id) {
         return R.ok(appOrderService.payMock(AppUserContext.getUserId(), id));
+    }
+
+    /**
+     * 支付参数（FR-I05/FR-I06 生产模式）：服务端拼装 signData 并计算 paySig/signature，
+     * 客户端原样传给 wx.requestVirtualPayment；mock 开启时返回 mock=true 改走联调支付
+     */
+    @RepeatSubmit
+    @RateLimiter(key = "api:order:payparams", count = 10, time = 60, limitType = LimitType.IP)
+    @PostMapping("/{id}/pay/params")
+    public R<AppPayParamsVo> payParams(@PathVariable Long id) {
+        return R.ok(virtualPaymentService.buildPayParams(AppUserContext.getUserId(), id));
+    }
+
+    /**
+     * 支付结果确认（FR-I07）：客户端 wx.requestVirtualPayment 成功回调后调用，
+     * 服务端查单校验金额后置 PAID 并授权（幂等）；未支付返回订单当前状态
+     */
+    @RepeatSubmit
+    @RateLimiter(key = "api:order:payconfirm", count = 10, time = 60, limitType = LimitType.IP)
+    @PostMapping("/{id}/pay/confirm")
+    public R<AppOrderVo> payConfirm(@PathVariable Long id) {
+        return R.ok(virtualPaymentService.confirmPay(AppUserContext.getUserId(), id));
     }
 
     /**

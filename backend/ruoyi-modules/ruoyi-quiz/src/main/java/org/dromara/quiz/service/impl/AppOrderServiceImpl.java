@@ -85,7 +85,7 @@ public class AppOrderServiceImpl implements IAppOrderService {
             .orderByDesc(Order::getId)
             .last("limit 1"));
         if (pending != null) {
-            return toVo(pending, true);
+            return toAppVo(pending, true);
         }
 
         Order order = new Order();
@@ -98,7 +98,7 @@ public class AppOrderServiceImpl implements IAppOrderService {
         order.setChannel(OrderChannel.WXPAY.getCode());
         orderMapper.insert(order);
         log.info("学员下单：user={}, course={}, order={}, amount={}分", userId, courseId, order.getId(), order.getAmount());
-        return toVo(order, false);
+        return toAppVo(order, false);
     }
 
     @Override
@@ -111,13 +111,24 @@ public class AppOrderServiceImpl implements IAppOrderService {
         checkOwner(order, userId);
         // 幂等：已支付订单直接返回（重复回调/重复点击不重复授权）
         if (OrderStatus.PAID.getCode().equals(order.getStatus())) {
-            return toVo(order, false);
+            return toAppVo(order, false);
         }
         if (!OrderStatus.PENDING.getCode().equals(order.getStatus())) {
             throw new ServiceException("订单已关闭或已失效，请重新下单");
         }
 
         // 原子置 PAID（并发双支付互斥的唯一关口）
+        String transactionId = "MOCK" + LocalDateTime.now().format(ORDER_NO_DATE)
+            + String.format("%06d", ThreadLocalRandom.current().nextInt(1000000));
+        markPaid(order, transactionId,
+            "{\"mock\":true,\"mode\":\"dev\",\"orderNo\":\"" + order.getOrderNo() + "\"}");
+        return toAppVo(orderMapper.selectById(order.getId()), false);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void markPaid(Order order, String transactionId, String rawJson) {
+        // 原子置 PAID（并发双支付互斥的唯一关口，发货推送/查单/mock 三路共用）
         LocalDateTime now = LocalDateTime.now();
         int rows = orderMapper.update(null, Wrappers.lambdaUpdate(Order.class)
             .set(Order::getStatus, OrderStatus.PAID.getCode())
@@ -125,27 +136,28 @@ public class AppOrderServiceImpl implements IAppOrderService {
             .eq(Order::getId, order.getId())
             .eq(Order::getStatus, OrderStatus.PENDING.getCode()));
         if (rows != 1) {
-            throw new ServiceException("订单支付处理中，请勿重复提交");
+            // 条件更新未生效：订单已被并发路径置 PAID（或已关闭），幂等返回不重复授权
+            log.info("订单 {} 条件置 PAID 未生效（当前 status={}），跳过支付记录与授权",
+                order.getId(), order.getStatus());
+            return;
         }
 
-        // 支付记录（联调模式生成 mock 交易号，与真实回调共用 order_no + transaction_id 幂等口径）
-        String transactionId = "MOCK" + now.format(ORDER_NO_DATE)
-            + String.format("%06d", ThreadLocalRandom.current().nextInt(1000000));
+        // 支付记录（真实路径 transactionId 为微信 TransactionId，uk_pr_transaction 唯一键兜底重放）
         PaymentRecord record = new PaymentRecord();
         record.setOrderId(order.getId());
         record.setTransactionId(transactionId);
         record.setAmount(order.getAmount());
         record.setChannel(OrderChannel.WXPAY.getCode());
         record.setStatus("SUCCESS");
-        record.setRawJson("{\"mock\":true,\"mode\":\"dev\",\"orderNo\":\"" + order.getOrderNo() + "\"}");
+        record.setRawJson(rawJson);
         paymentRecordMapper.insert(record);
 
         // 同一事务发放授权（source=PURCHASE，start_at=now，end_at=NULL 长期有效），失败整体回滚（FR-I08）
-        enrollmentService.grant(userId, order.getCourseId(), EnrollmentSource.PURCHASE.getCode(), order.getId(), null);
+        enrollmentService.grant(order.getUserId(), order.getCourseId(),
+            EnrollmentSource.PURCHASE.getCode(), order.getId(), null);
 
-        log.info("mock 支付成功：user={}, order={}, transaction={}, amount={}分",
-            userId, order.getId(), transactionId, order.getAmount());
-        return toVo(orderMapper.selectById(order.getId()), false);
+        log.info("支付成功确认：user={}, order={}, transaction={}, amount={}分",
+            order.getUserId(), order.getId(), transactionId, order.getAmount());
     }
 
     @Override
@@ -157,7 +169,7 @@ public class AppOrderServiceImpl implements IAppOrderService {
             .orderByDesc(Order::getId);
         // OrderMapper 泛型 VO 为管理端 OrderVo，此处按实体分页后手动转换为学员端视图
         Page<Order> page = orderMapper.selectPage(pageQuery.build(), lqw);
-        List<AppOrderVo> records = page.getRecords().stream().map(o -> toVo(o, false)).toList();
+        List<AppOrderVo> records = page.getRecords().stream().map(o -> toAppVo(o, false)).toList();
         return PageResult.build(records, page.getTotal());
     }
 
@@ -166,7 +178,7 @@ public class AppOrderServiceImpl implements IAppOrderService {
         Order order = orderMapper.selectById(orderId);
         checkOwner(order, userId);
         AppOrderDetailVo detail = new AppOrderDetailVo();
-        detail.setOrder(toVo(order, false));
+        detail.setOrder(toAppVo(order, false));
         detail.setPayments(paymentRecordMapper.selectVoList(
             Wrappers.lambdaQuery(PaymentRecord.class)
                 .eq(PaymentRecord::getOrderId, order.getId())
@@ -204,7 +216,8 @@ public class AppOrderServiceImpl implements IAppOrderService {
             + String.format("%06d", ThreadLocalRandom.current().nextInt(1000000));
     }
 
-    private AppOrderVo toVo(Order order, boolean reused) {
+    @Override
+    public AppOrderVo toAppVo(Order order, boolean reused) {
         AppOrderVo vo = MapstructUtils.convert(order, AppOrderVo.class);
         if (vo != null) {
             vo.setStatusText(statusText(vo.getStatus()));

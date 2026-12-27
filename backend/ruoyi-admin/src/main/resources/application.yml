@@ -406,6 +406,18 @@ quiz:
     mock-enabled: true
     # 待支付订单超时关单阈值（分钟），下单/查询订单时惰性关闭
     pending-timeout-minutes: 30
+    # ---- 微信虚拟支付（道具直购 short_series_goods，生产环境配置）----
+    # MP「虚拟支付-基础配置」的 offerId 与 AppKey（env=0 现网 / env=1 沙箱，AppKey 随 env 选择）
+    offer-id: ''
+    app-key: ''
+    sandbox-app-key: ''
+    env: 0
+    # MP「开发-开发设置-消息推送」Token：用于 /api/pay/notify 的 GET echostr 服务器校验
+    # （推送 URL 与加密方式在 MP 后台配置，明文模式即可，业务侧已做订单号/openid/金额校验）
+    notify-token: ''
+    # 掉单补偿：扫描仍 PENDING 的订单并主动查单（推送丢失且学员未回来确认时兜底）
+    reconcile-enabled: true
+    reconcile-cron: '0 * * * * ?'
   minio:
     # 视频存储：自建 MinIO 私有桶 + 播放鉴权签名 URL（Q-03 已确认方案）
     endpoint: http://127.0.0.1:9100

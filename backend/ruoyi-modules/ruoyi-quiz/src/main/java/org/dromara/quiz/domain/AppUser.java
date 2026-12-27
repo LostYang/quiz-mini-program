@@ -35,6 +35,11 @@ public class AppUser extends QuizEntity {
     private String unionid;
 
     /**
+     * 微信 session_key（最近一次登录刷新，用于虚拟支付用户态签名；过期需重新登录）
+     */
+    private String sessionKey;
+
+    /**
      * 微信昵称
      */
     private String nickname;

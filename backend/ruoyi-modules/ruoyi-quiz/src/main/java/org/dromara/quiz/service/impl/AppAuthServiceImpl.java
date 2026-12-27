@@ -47,7 +47,8 @@ public class AppAuthServiceImpl implements IAppAuthService {
 
     @Override
     public AppLoginVo login(AppLoginBo bo) {
-        String openid = exchangeOpenid(bo.getCode());
+        LoginSession session = exchangeSession(bo.getCode());
+        String openid = session.openid;
         AppUser user = appUserMapper.selectOne(
             Wrappers.lambdaQuery(AppUser.class).eq(AppUser::getOpenid, openid));
         boolean isNew = false;
@@ -55,11 +56,16 @@ public class AppAuthServiceImpl implements IAppAuthService {
             // 首次登录自动注册（昵称/头像由学员后续填写资料补充）
             user = new AppUser();
             user.setOpenid(openid);
+            user.setSessionKey(session.sessionKey);
             user.setStatus("NORMAL");
             appUserMapper.insert(user);
             isNew = true;
         } else if (!"NORMAL".equals(user.getStatus())) {
             throw new ServiceException("账号已被禁用，如有疑问请联系客服");
+        } else if (!StrUtil.equals(user.getSessionKey(), session.sessionKey)) {
+            // session_key 每次登录可能变化，刷新保存（虚拟支付用户态签名依赖）
+            user.setSessionKey(session.sessionKey);
+            appUserMapper.updateById(user);
         }
         String token = IdUtil.fastSimpleUUID();
         RedisUtils.setCacheObject(AppUserContext.TOKEN_KEY_PREFIX + token, user.getId(), AppUserContext.TOKEN_TTL);
@@ -82,17 +88,20 @@ public class AppAuthServiceImpl implements IAppAuthService {
     }
 
     /**
-     * 用 wx.login code 换取 openid
+     * 用 wx.login code 换取 openid + session_key
      * <p>
-     * 联调模式（mock-enabled=true 或未配置 appid/secret）返回固定 openid，
+     * 联调模式（mock-enabled=true 或未配置 appid/secret）返回固定 openid 与空 session_key，
      * 不访问微信服务器，方便后端/小程序端在无真实资质时走通登录闭环。
+     * <p>
+     * session_key 用于虚拟支付用户态签名（hmac_sha256(session_key, signData)），
+     * 过期后客户端需重新 wx.login 换新（支付错误码 -15007）。
      */
-    private String exchangeOpenid(String code) {
+    private LoginSession exchangeSession(String code) {
         if (wechatProperties.isMockEnabled()
             || StrUtil.isBlank(wechatProperties.getAppid())
             || StrUtil.isBlank(wechatProperties.getSecret())) {
             log.info("微信登录联调模式：使用固定 openid（{}）", MOCK_OPENID);
-            return MOCK_OPENID;
+            return new LoginSession(MOCK_OPENID, null);
         }
         String url = StrUtil.format(JSCODE2SESSION_URL,
             wechatProperties.getAppid(), wechatProperties.getSecret(), code);
@@ -122,6 +131,12 @@ public class AppAuthServiceImpl implements IAppAuthService {
         if (StrUtil.isBlank(openid)) {
             throw new ServiceException("微信登录失败：openid 为空");
         }
-        return openid;
+        return new LoginSession(openid, resp.getStr("session_key"));
+    }
+
+    /**
+     * code2session 结果（openid + session_key）
+     */
+    private record LoginSession(String openid, String sessionKey) {
     }
 }

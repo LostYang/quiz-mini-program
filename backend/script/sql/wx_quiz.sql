@@ -17,10 +17,11 @@
 -- ----------------------------
 create table app_user
 (
-    id         bigint       not null comment '主键',
-    openid     varchar(64)  not null comment '微信 openid',
-    unionid    varchar(64)  default null comment '微信 unionid',
-    nickname   varchar(64)  default null comment '微信昵称',
+    id          bigint       not null comment '主键',
+    openid      varchar(64)  not null comment '微信 openid',
+    unionid     varchar(64)  default null comment '微信 unionid',
+    session_key varchar(128) default null comment '微信 session_key（最近一次登录刷新，虚拟支付用户态签名用）',
+    nickname    varchar(64)  default null comment '微信昵称',
     avatar     varchar(500) default null comment '头像 URL',
     phone      varchar(32)  default null comment '手机号（加密存储）',
     status     varchar(20)  not null default 'NORMAL' comment '账号状态：NORMAL 正常 / BANNED 禁用',

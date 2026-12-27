@@ -3,7 +3,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { apiCourseDetail, apiCourseChapters } from '@/api/course'
-import { apiCreateOrder, apiPayOrder } from '@/api/order'
+import { apiCreateOrder, apiPayOrder, apiPayParams, apiConfirmPay } from '@/api/order'
 import {
   apiPracticeChapters,
   apiPracticeLast,
@@ -211,7 +211,7 @@ function goRedeem() {
   uni.navigateTo({ url: '/pages/redeem/redeem' })
 }
 
-// ---- 在线购买（FR-I04~I07，联调模式 mock 支付） ----
+// ---- 在线购买（FR-I04~I07：微信小程序走虚拟支付，H5/联调走 mock） ----
 
 // 确认订单弹层（FR-I05/I19：现价/原价、长期有效、不支持退款显著提示、协议勾选）
 const showPay = ref(false)
@@ -249,20 +249,94 @@ async function confirmPay() {
     if (order.reused) {
       uni.showToast({ title: '已为你找回待支付订单', icon: 'none' })
     }
-    // 联调模式直接支付成功；生产环境此处改调 wx.requestVirtualPayment，
-    // 由服务端支付回调/查单驱动订单 PAID 后刷新授权状态
-    const paid = await apiPayOrder(order.id)
-    if (paid.status === 'PAID') {
+    // 支付成功统一收敛到此处：关弹层 + 刷新授权状态
+    const paid = await payOrder(order)
+    if (paid && paid.status === 'PAID') {
       showPay.value = false
       uni.showToast({ title: '开通成功', icon: 'success' })
       await loadAll()
+    } else if (paid) {
+      // 微信侧尚未支付完成（确认接口按未支付返回订单当前状态），留在弹层可重试
+      uni.showToast({ title: '支付结果确认中，请稍后在订单列表查看', icon: 'none' })
     }
   } catch (e) {
-    // 失败已在请求层 toast（已拥有/订单失效/未开启联调支付等）
+    // 失败已在请求层/支付层 toast（已拥有/订单失效/支付取消/登录态过期等）
   } finally {
     paying.value = false
   }
 }
+
+/**
+ * 支付订单：按端与后端模式分流
+ * - H5（仅联调）：无 wx.requestVirtualPayment，走 mock 支付
+ * - 微信小程序：取服务端支付参数；后端 mock 模式仍走 mock 支付，
+ *   生产模式调 wx.requestVirtualPayment 后由确认接口查单驱动订单 PAID
+ * @returns {Promise<Object|null>} AppOrderVo；用户取消返回 null
+ */
+async function payOrder(order) {
+  // #ifdef MP-WEIXIN
+  const params = await apiPayParams(order.id)
+  if (!params.mock) {
+    return await requestVirtualPayment(params, order)
+  }
+  // #endif
+  return await apiPayOrder(order.id)
+}
+
+// #ifdef MP-WEIXIN
+/**
+ * 拉起微信虚拟支付（道具直购）并确认支付结果
+ * @param {Object} params AppPayParamsVo（服务端已算好签名）
+ * @param {Object} order AppOrderVo
+ * @returns {Promise<Object|null>} 支付成功/已确认返回 AppOrderVo；用户取消返回 null
+ */
+function requestVirtualPayment(params, order) {
+  return new Promise((resolve) => {
+    if (typeof wx.requestVirtualPayment !== 'function') {
+      // 基础库 2.19.2 以下不支持虚拟支付，引导升级微信客户端
+      uni.showToast({ title: '当前微信版本过低，请升级后购买', icon: 'none' })
+      resolve(null)
+      return
+    }
+    wx.requestVirtualPayment({
+      mode: params.mode,
+      signData: params.signData,
+      paySig: params.paySig,
+      signature: params.signature,
+      success: async () => {
+        try {
+          // 支付成功后主动查单确认（服务端校验金额置 PAID 并授权；推送回调为并行路径）
+          resolve(await apiConfirmPay(order.id))
+        } catch (e) {
+          // 查单确认失败（网络等）：推送/补偿任务仍会完成授权，提示即可
+          uni.showToast({ title: '支付成功，授权开通确认中', icon: 'none' })
+          resolve(null)
+        }
+      },
+      fail: (err) => {
+        handleVirtualPayError(err)
+        resolve(null)
+      }
+    })
+  })
+}
+
+/**
+ * 虚拟支付错误分流（错误码见 wx.requestVirtualPayment 官方文档）
+ */
+function handleVirtualPayError(err) {
+  const code = err && err.errCode
+  if (code === -2) {
+    return // 用户取消：静默，留在弹层可重新支付
+  }
+  if (code === -15007) {
+    // session_key 过期：重新登录后可重试（下次点支付会重取支付参数）
+    uni.showToast({ title: '登录态已过期，请退出重新进入小程序', icon: 'none' })
+    return
+  }
+  uni.showToast({ title: (err && err.errMsg) || '支付失败，请稍后重试', icon: 'none' })
+}
+// #endif
 
 const MODE_DESC = {
   SEQUENCE: '按顺序逐题练习，即时判分',
