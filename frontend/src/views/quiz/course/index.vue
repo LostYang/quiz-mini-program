@@ -96,7 +96,7 @@
             <span>{{ parseTime(scope.row.createdAt, '{y}-{m}-{d} {h}:{i}') }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="180" class-name="small-padding fixed-width">
+        <el-table-column label="操作" align="center" width="230" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="修改" placement="top">
               <el-button v-hasPermi="['quiz:course:edit']" link type="primary" icon="Edit" @click="handleUpdate(scope.row)"></el-button>
@@ -110,6 +110,12 @@
                 @click="handleToggleStatus(scope.row)"
               ></el-button>
             </el-tooltip>
+            <el-tooltip content="题库绑定" placement="top">
+              <el-button v-hasPermi="['quiz:course:edit']" link type="primary" icon="Connection" @click="handleBindBanks(scope.row)"></el-button>
+            </el-tooltip>
+            <el-tooltip content="删除" placement="top">
+              <el-button v-hasPermi="['quiz:course:remove']" link type="danger" icon="Delete" @click="handleDelete(scope.row)"></el-button>
+            </el-tooltip>
           </template>
         </el-table-column>
       </el-table>
@@ -122,6 +128,58 @@
         @pagination="getList"
       />
     </el-card>
+
+    <!-- 课程-题库绑定对话框（FR-CC06） -->
+    <el-dialog
+      v-model="bankDialog.visible"
+      :title="`题库绑定 - ${bankDialog.courseName}`"
+      width="640px"
+      append-to-body
+      destroy-on-close
+    >
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="购买/兑换课程即解锁所有绑定题库；至多设置一个主题库（小程序课程详情优先展示）。绑定调整即时影响学员端练习与考试范围。"
+        class="bind-tip"
+      />
+      <div class="bind-add">
+        <el-select v-model="selectedBankId" placeholder="选择题库添加" filterable style="width: 280px">
+          <el-option
+            v-for="bank in addableBankOptions"
+            :key="bank.id"
+            :label="bank.name"
+            :value="bank.id"
+          />
+        </el-select>
+        <el-button type="primary" plain icon="Plus" :disabled="!selectedBankId" @click="handleAddBank">添加</el-button>
+      </div>
+      <el-table border :data="bankRows" empty-text="暂未绑定题库">
+        <el-table-column label="题库" prop="bankName" min-width="180" :show-overflow-tooltip="true" />
+        <el-table-column label="主题库" align="center" width="90">
+          <template #default="scope">
+            <el-switch :model-value="scope.row.isPrimary === 1" @change="setPrimaryBank(scope.row)" />
+          </template>
+        </el-table-column>
+        <el-table-column label="排序" align="center" width="130">
+          <template #default="scope">
+            <el-input-number v-model="scope.row.sort" :min="0" :max="999" controls-position="right" style="width: 110px" />
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" align="center" width="80">
+          <template #default="scope">
+            <el-button link type="danger" icon="Delete" @click="removeBank(scope.$index)"></el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" :loading="bankSaving" @click="submitBanks">保 存</el-button>
+          <el-button @click="bankDialog.visible = false">取 消</el-button>
+        </div>
+      </template>
+    </el-dialog>
 
     <!-- 添加或修改课程对话框 -->
     <el-dialog
@@ -232,10 +290,21 @@
 </template>
 
 <script setup name="QuizCourse" lang="ts">
-import { addCourse, changeCourseStatus, getCourse, listCourse, updateCourse } from '@/api/quiz/course';
-import type { CourseForm, CourseQuery, CourseVO } from '@/api/quiz/course/types';
+import {
+  addCourse,
+  changeCourseStatus,
+  delCourse,
+  getCourse,
+  listCourse,
+  listCourseBanks,
+  saveCourseBanks,
+  updateCourse
+} from '@/api/quiz/course';
+import type { CourseBankForm, CourseForm, CourseQuery, CourseVO } from '@/api/quiz/course/types';
 import { listWorkTypeOptions } from '@/api/quiz/common';
 import type { WorkTypeOptionVO } from '@/api/quiz/course/types';
+import { listQuestionBank } from '@/api/quiz/questionBank';
+import type { QuestionBankVO } from '@/api/quiz/questionBank/types';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useFormDialog } from '@/hooks/dialog/useFormDialog';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
@@ -372,6 +441,87 @@ const handleToggleStatus = async (row: CourseVO) => {
   modal.msgSuccess(`${action}成功`);
   await getList();
 };
+/** 删除课程（仅可删除从未开通/售出的课程） */
+const handleDelete = async (row: CourseVO) => {
+  await modal.confirm(
+    `确认删除课程「${row.name}」？将一并删除其题库绑定、章节/课时目录与试看学习数据；已有学员开通或订单的课程不可删除，请改用下架。`
+  );
+  await delCourse(row.id);
+  modal.msgSuccess('删除成功');
+  await getList();
+};
+
+/** 题库绑定对话框状态（FR-CC06） */
+interface BankRow extends CourseBankForm {
+  bankName: string;
+}
+const bankDialog = reactive({ visible: false, courseId: undefined as string | number | undefined, courseName: '' });
+const bankRows = ref<BankRow[]>([]);
+const bankOptions = ref<QuestionBankVO[]>([]);
+const selectedBankId = ref<string | number | undefined>(undefined);
+const bankSaving = ref(false);
+
+/** 打开题库绑定对话框：拉取已绑定与全量题库（题库量级小，一次取 200 条） */
+const handleBindBanks = async (row: CourseVO) => {
+  bankDialog.courseId = row.id;
+  bankDialog.courseName = row.name;
+  bankDialog.visible = true;
+  selectedBankId.value = undefined;
+  const [bindRes, bankRes] = await Promise.all([
+    listCourseBanks(row.id),
+    listQuestionBank({ pageNum: 1, pageSize: 200 })
+  ]);
+  bankRows.value = (bindRes.data || []).map((item) => ({
+    bankId: item.bankId,
+    bankName: item.bankName,
+    isPrimary: item.isPrimary,
+    sort: item.sort
+  }));
+  bankOptions.value = bankRes.data?.rows || [];
+};
+/** 可添加的题库：排除已绑定 */
+const addableBankOptions = computed(() =>
+  bankOptions.value.filter((bank) => !bankRows.value.some((row) => row.bankId === bank.id))
+);
+/** 添加一行绑定 */
+const handleAddBank = () => {
+  if (!selectedBankId.value) return;
+  const bank = bankOptions.value.find((item) => item.id === selectedBankId.value);
+  if (!bank) return;
+  bankRows.value.push({
+    bankId: bank.id,
+    bankName: bank.name,
+    isPrimary: 0,
+    sort: bankRows.value.length
+  });
+  selectedBankId.value = undefined;
+};
+/** 移除一行绑定 */
+const removeBank = (index: number) => {
+  bankRows.value.splice(index, 1);
+};
+/** 设置主题库（全表唯一） */
+const setPrimaryBank = (row: BankRow) => {
+  const next = row.isPrimary === 1 ? 0 : 1;
+  bankRows.value.forEach((item) => (item.isPrimary = item === row ? next : 0));
+};
+/** 保存绑定（整体覆盖提交） */
+const submitBanks = async () => {
+  if (!bankDialog.courseId) return;
+  if (bankSaving.value) return;
+  bankSaving.value = true;
+  try {
+    await saveCourseBanks(
+      bankDialog.courseId,
+      bankRows.value.map(({ bankId, isPrimary, sort }) => ({ bankId, isPrimary, sort }))
+    );
+    modal.msgSuccess('绑定已保存');
+    bankDialog.visible = false;
+    await getList();
+  } finally {
+    bankSaving.value = false;
+  }
+};
 /** 提交按钮 */
 const submitForm = () => {
   courseFormRef.value?.validate(async (valid: boolean) => {
@@ -411,5 +561,15 @@ onMounted(() => {
   color: var(--el-text-color-secondary);
   font-size: 12px;
   line-height: 1.4;
+}
+
+.bind-tip {
+  margin-bottom: 12px;
+}
+
+.bind-add {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 </style>

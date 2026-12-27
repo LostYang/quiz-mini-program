@@ -60,3 +60,21 @@ export interface WorkTypeOptionVO {
   name: string;
   sort: number;
 }
+
+/** 课程-题库绑定（FR-CC06：一课程可绑多题库，至多一个主题库） */
+export interface CourseBankVO {
+  id: string | number;
+  courseId: string | number;
+  bankId: string | number;
+  bankName: string;
+  /** 0 否 / 1 是 */
+  isPrimary: number;
+  sort: number;
+}
+
+/** 绑定提交项（整体覆盖保存） */
+export interface CourseBankForm {
+  bankId: string | number;
+  isPrimary: number;
+  sort: number | undefined;
+}

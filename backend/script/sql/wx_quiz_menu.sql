@@ -27,7 +27,8 @@ insert into sys_menu values(1761500000000000033, '科目管理', 176150000000000
 insert into sys_menu values(1761500000000000034, '课程管理', 1761500000000000021, 4, 'course', null, 'quiz/course/index', 'N', 'Y', 'C', '0', '0', 'quiz:course:list', 'education', '', '', 103, 1, sysdate(), null, null, '课程 CRUD 与上下架（需求 7.2 FR-CC04~14）');
 insert into sys_menu values(1761500000000000035, '课程查询', 1761500000000000034, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:course:query', '#', '', '', 103, 1, sysdate(), null, null, '');
 insert into sys_menu values(1761500000000000036, '课程新增', 1761500000000000034, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:course:add', '#', '', '', 103, 1, sysdate(), null, null, '');
-insert into sys_menu values(1761500000000000037, '课程修改', 1761500000000000034, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:course:edit', '#', '', '', 103, 1, sysdate(), null, null, '含上架/下架');
+insert into sys_menu values(1761500000000000037, '课程修改', 1761500000000000034, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:course:edit', '#', '', '', 103, 1, sysdate(), null, null, '含上架/下架与题库绑定维护');
+insert into sys_menu values(1761500000000000039, '课程删除', 1761500000000000034, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:course:remove', '#', '', '', 103, 1, sysdate(), null, null, '仅可删除从未开通/售出的课程');
 -- 视频课程管理（规划）
 insert into sys_menu values(1761500000000000038, '视频课程管理', 1761500000000000021, 5, 'video', null, 'quiz/video/index', 'N', 'Y', 'C', '0', '0', 'quiz:video:list', 'component', '', '', 103, 1, sysdate(), null, null, '视频上传/章节/试看（需求 7.3）');
 

@@ -14,10 +14,14 @@ import org.dromara.common.core.domain.PageResult;
 import cn.dev33.satoken.annotation.SaCheckPermission;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.quiz.domain.Course;
+import org.dromara.quiz.domain.bo.CourseBankBo;
 import org.dromara.quiz.domain.bo.CourseBo;
+import org.dromara.quiz.domain.vo.CourseBankVo;
 import org.dromara.quiz.domain.vo.CourseVo;
 import org.dromara.quiz.mapper.CourseMapper;
+import org.dromara.quiz.service.CourseManager;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,6 +29,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 课程管理（管理端）
@@ -38,6 +44,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class CourseController extends BaseController {
 
     private final CourseMapper courseMapper;
+    private final CourseManager courseManager;
 
     /**
      * 课程分页查询（含下架）
@@ -108,6 +115,39 @@ public class CourseController extends BaseController {
         courseMapper.update(Wrappers.lambdaUpdate(Course.class)
             .set(Course::getStatus, status)
             .eq(Course::getId, id));
+        return R.ok();
+    }
+
+    /**
+     * 删除课程（FR-CC04）：仅允许删除从未开通/售出的课程，级联清理绑定/目录/试看数据；
+     * 已有学员授权或订单的课程请使用下架
+     */
+    @SaCheckPermission("quiz:course:remove")
+    @Log(title = "课程管理", businessType = BusinessType.DELETE)
+    @DeleteMapping("/{id}")
+    public R<Void> remove(@PathVariable Long id) {
+        courseManager.deleteCourse(id);
+        return R.ok();
+    }
+
+    /**
+     * 课程-题库绑定列表（FR-CC06）
+     */
+    @SaCheckPermission("quiz:course:query")
+    @GetMapping("/{id}/banks")
+    public R<List<CourseBankVo>> listBanks(@PathVariable Long id) {
+        return R.ok(courseManager.listBanks(id));
+    }
+
+    /**
+     * 保存课程-题库绑定（整体覆盖）：一课程绑多题库、可设至多一个主题库；
+     * 绑定即时影响学员端练习/考试/收藏的取题范围
+     */
+    @SaCheckPermission("quiz:course:edit")
+    @Log(title = "课程管理", businessType = BusinessType.UPDATE)
+    @PutMapping("/{id}/banks")
+    public R<Void> saveBanks(@PathVariable Long id, @RequestBody List<CourseBankBo> items) {
+        courseManager.saveBanks(id, items);
         return R.ok();
     }
 }
