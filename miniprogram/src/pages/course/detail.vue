@@ -1,7 +1,7 @@
 <script setup>
 // 课程学习页：三 Tab（视频/题库/考试）——视频=章节目录、题库=练习入口、考试=蓝图开考
 import { computed, ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { apiCourseDetail, apiCourseChapters } from '@/api/course'
 import { apiCreateOrder, apiPayOrder, apiPayParams, apiConfirmPay } from '@/api/order'
 import {
@@ -38,6 +38,18 @@ onLoad((query) => {
   courseId.value = query.id
   loadAll()
 })
+
+// 转发/朋友圈分享（FR-K01）：分享课程卡片（名称+封面），落地详情页仅公开信息，无利益诱导
+onShareAppMessage(() => ({
+  title: course.value ? course.value.name : '精选课程',
+  path: '/pages/course/detail?id=' + courseId.value,
+  imageUrl: course.value ? course.value.cover : ''
+}))
+
+onShareTimeline(() => ({
+  title: course.value ? course.value.name : '精选课程',
+  query: 'id=' + courseId.value
+}))
 
 // 从登录页/兑换页返回时刷新（授权状态会变化）
 let firstShow = true
@@ -404,6 +416,7 @@ function ruleLabel(r) {
             </view>
             <view v-if="authorized" class="badge-ok">已开通</view>
           </view>
+          <button class="share-btn" open-type="share">⇗ 分享课程</button>
           <view v-if="trialText" class="trial-line">{{ trialText }}</view>
           <view v-if="course.learnMode === 'SEQUENTIAL'" class="bank-line">🔐 章节顺序解锁：完成本章任务点后开启下一章</view>
           <view v-if="course.bankCount" class="bank-line">配套题库 {{ course.bankCount }} 套</view>
@@ -682,6 +695,24 @@ function ruleLabel(r) {
   font-size: 24rpx;
   padding: 4rpx 16rpx;
   border-radius: 999rpx;
+}
+
+/* 分享课程按钮（FR-K01，open-type=share 拉起转发） */
+.share-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 14rpx;
+  margin-left: 0;
+  padding: 8rpx 26rpx;
+  font-size: 24rpx;
+  color: #2f6bff;
+  background: #e8efff;
+  border-radius: 999rpx;
+  line-height: 1.5;
+}
+
+.share-btn::after {
+  border: none;
 }
 
 .trial-line {

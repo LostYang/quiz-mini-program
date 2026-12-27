@@ -1,7 +1,7 @@
 <script setup>
 // 考试成绩报告：得分/及格结论/统计 + 逐题解析（我的答案/正确答案/解析）
 import { ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShareAppMessage } from '@dcloudio/uni-app'
 import { apiExamReport } from '@/api/quiz'
 
 const attemptId = ref(null)
@@ -13,6 +13,19 @@ onLoad((query) => {
   attemptId.value = query.attemptId
   auto.value = query.auto === '1'
   load()
+})
+
+// 转发分享（FR-K01）：仅分享本人成绩摘要；报告详情属个人数据，落地首页而非报告页
+onShareAppMessage(() => {
+  if (!report.value) {
+    return { title: '成绩报告', path: '/pages/index/index' }
+  }
+  const r = report.value
+  const suffix = r.passed ? '，顺利通过' : ''
+  return {
+    title: `「${r.blueprintName || '模拟考试'}」${r.score} 分${suffix}`,
+    path: '/pages/index/index'
+  }
 })
 
 async function load() {
@@ -90,6 +103,7 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
             <view class="stat-label">正确率</view>
           </view>
         </view>
+        <button class="share-btn" open-type="share">⇗ 分享成绩</button>
       </view>
 
       <!-- 逐题解析 -->
@@ -209,6 +223,21 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
   font-size: 36rpx;
   color: #a0a6b0;
   font-weight: 500;
+}
+
+/* 分享成绩按钮（FR-K01，open-type=share 拉起转发，仅分享成绩摘要） */
+.share-btn {
+  margin-top: 30rpx;
+  padding: 10rpx 0;
+  font-size: 26rpx;
+  color: #2f6bff;
+  background: #e8efff;
+  border-radius: 999rpx;
+  line-height: 1.5;
+}
+
+.share-btn::after {
+  border: none;
 }
 
 .score-verdict {

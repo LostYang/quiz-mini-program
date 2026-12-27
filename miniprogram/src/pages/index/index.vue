@@ -1,7 +1,7 @@
 <script setup>
 // 首页：Banner 轮播 + 公告栏 + 搜索入口 + 继续学习 + 每日一练 + 培训项目/工种导航 + 精选课程
 import { ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow, onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import CourseCard from '@/components/CourseCard.vue'
 import { apiWorkTypes, apiCourseList } from '@/api/course'
 import { apiBanners, apiAnnouncements, apiDailyChallenges } from '@/api/operation'
@@ -26,6 +26,16 @@ const continueInfo = ref(null)
 onLoad(() => {
   loadCatalog()
 })
+
+// 转发/朋友圈分享（FR-K01）：平台入口卡片，仅课程与刷题服务介绍，无利益诱导
+onShareAppMessage(() => ({
+  title: '职业培训视频课程与在线刷题',
+  path: '/pages/index/index'
+}))
+
+onShareTimeline(() => ({
+  title: '职业培训视频课程与在线刷题'
+}))
 
 // onShow 刷新课程列表：首次进入与登录/兑换后返回都会触发（authorized 依赖学员身份）
 onShow(() => {
