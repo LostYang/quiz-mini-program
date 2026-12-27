@@ -76,6 +76,9 @@ insert into sys_menu values(1761500000000000095, '兑换码明细', 176150000000
 -- 七、运营内容
 insert into sys_menu values(1761500000000000101, '运营内容', 1761500000000000001, 6, 'operation', null, 'quiz/operation/index', 'N', 'Y', 'C', '0', '0', 'quiz:operation:list', 'star', '', '', 103, 1, sysdate(), null, null, 'Banner/公告/推荐位/客服/协议（需求 7.12）');
 
+-- 七(二)、订阅消息（FR-K03：模板配置/消息下发/发送日志）
+insert into sys_menu values(1761500000000000102, '订阅消息', 1761500000000000001, 7, 'msgTemplate', null, 'quiz/msgTemplate/index', 'N', 'Y', 'C', '0', '0', 'quiz:msgTemplate:list', 'message', '', '', 103, 1, sysdate(), null, null, '订阅消息模板/下发/日志（需求 FR-K03）');
+
 -- ----------------------------------------------------------------------------
 -- 八、按钮级权限补全（页面补全切片：与 ruoyi-quiz 各 Controller @SaCheckPermission 对齐）
 --   菜单 ID 号段 1761500000000000111 起；delete 先行保证可重复执行。
@@ -124,3 +127,9 @@ insert into sys_menu values(1761500000000000143, '运营内容查询', 176150000
 insert into sys_menu values(1761500000000000144, '运营内容新增', 1761500000000000101, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:operation:add', '#', '', '', 103, 1, sysdate(), null, null, 'Banner/公告/每日一练');
 insert into sys_menu values(1761500000000000145, '运营内容修改', 1761500000000000101, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:operation:edit', '#', '', '', 103, 1, sysdate(), null, null, '含上下线切换');
 insert into sys_menu values(1761500000000000146, '运营内容删除', 1761500000000000101, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:operation:remove', '#', '', '', 103, 1, sysdate(), null, null, '');
+--   批次⑤：订阅消息（102）
+delete from sys_menu where menu_id between 1761500000000000147 and 1761500000000000150;
+insert into sys_menu values(1761500000000000147, '模板查询', 1761500000000000102, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:msgTemplate:query', '#', '', '', 103, 1, sysdate(), null, null, '含订阅人数统计');
+insert into sys_menu values(1761500000000000148, '模板修改', 1761500000000000102, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:msgTemplate:edit', '#', '', '', 103, 1, sysdate(), null, null, '模板 id 配置与启停');
+insert into sys_menu values(1761500000000000149, '消息发送', 1761500000000000102, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:msgSend:send', '#', '', '', 103, 1, sysdate(), null, null, '学习/考试提醒与新课上线消息下发');
+insert into sys_menu values(1761500000000000150, '发送日志查询', 1761500000000000102, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:msgSend:query', '#', '', '', 103, 1, sysdate(), null, null, '');

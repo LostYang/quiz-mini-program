@@ -4,15 +4,19 @@ import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { isLoggedIn, clearLocalLogin } from '@/store/user'
 import { apiUserDeletion } from '@/api/user'
+import { apiSubscribeTemplates, apiSubscribeReport } from '@/api/subscribe'
 import { getToken, setToken, getUser, setUser } from '@/utils/auth'
 
 // 本地缓存占用（KB）
 const cacheSize = ref(0)
 const logged = ref(false)
+// 消息订阅场景（FR-K03：学习提醒/考试提醒/新课上线）
+const subscribeScenes = ref([])
 
 onShow(() => {
   logged.value = isLoggedIn()
   loadCacheSize()
+  loadSubscribes()
 })
 
 function loadCacheSize() {
@@ -55,6 +59,64 @@ function clearCache() {
 // 协议查看（复用协议详情页，后台可配置内容）
 function goAgreement(type) {
   uni.navigateTo({ url: '/pages/agreement/detail?type=' + type })
+}
+
+// 消息订阅（FR-K03）：加载可订阅场景与当前剩余额度
+async function loadSubscribes() {
+  if (!logged.value) {
+    subscribeScenes.value = []
+    return
+  }
+  try {
+    subscribeScenes.value = (await apiSubscribeTemplates()) || []
+  } catch (e) {
+    subscribeScenes.value = []
+  }
+}
+
+// 场景状态文案：模板未配置时不可发起授权
+function sceneExtra(s) {
+  if (!s.templateId) return '模板配置中'
+  return s.times > 0 ? `可接收 ${s.times} 次` : '未订阅'
+}
+
+// 一键订阅：拉起微信一次性订阅授权（微信规则：必须由用户点击触发），
+// accept 的场景逐个上报后端累计额度，每次授权可接收一条对应提醒
+function subscribeAll() {
+  if (!logged.value) {
+    goLogin()
+    return
+  }
+  const available = subscribeScenes.value.filter((s) => s.templateId)
+  if (!available.length) {
+    uni.showToast({ title: '订阅模板配置中，敬请期待', icon: 'none' })
+    return
+  }
+  uni.requestSubscribeMessage({
+    tmplIds: available.map((s) => s.templateId),
+    async success(res) {
+      let accepted = 0
+      for (const s of available) {
+        if (res[s.templateId] === 'accept') {
+          accepted++
+          try {
+            await apiSubscribeReport({ scene: s.scene, accept: true })
+          } catch (e) {
+            // 单场景上报失败不阻断其余场景
+          }
+        }
+      }
+      if (accepted > 0) {
+        uni.showToast({ title: '订阅成功，到期前会提醒你', icon: 'none' })
+      } else {
+        uni.showToast({ title: '未开启任何提醒', icon: 'none' })
+      }
+      loadSubscribes()
+    },
+    fail() {
+      // 用户关闭授权弹窗或环境不支持：静默处理
+    }
+  })
 }
 
 // 账号注销：先说明删除范围与保留期限，再输入「注销」二次确认
@@ -107,6 +169,19 @@ function goDeletion() {
 
 <template>
   <view class="page">
+    <!-- 消息订阅（FR-K03：学习提醒/考试提醒/新课上线，用户主动订阅） -->
+    <view class="group">
+      <view class="group-title">消息订阅</view>
+      <view class="item" v-for="s in subscribeScenes" :key="s.scene">
+        <view class="item-text">{{ s.name }}</view>
+        <view class="item-extra">{{ sceneExtra(s) }}</view>
+      </view>
+      <view class="subscribe-btn-wrap" v-if="subscribeScenes.length">
+        <button class="subscribe-btn" @tap="subscribeAll">一键订阅提醒</button>
+        <view class="subscribe-tip">微信为一次性订阅：每授权一次可接收一条对应提醒</view>
+      </view>
+    </view>
+
     <view class="group">
       <view class="item" @tap="clearCache">
         <view class="item-text">清除缓存</view>
@@ -179,5 +254,36 @@ function goDeletion() {
 .arrow {
   color: #c3c8d1;
   font-size: 32rpx;
+}
+
+.group-title {
+  padding: 26rpx 32rpx 6rpx;
+  font-size: 24rpx;
+  color: #9aa2af;
+}
+
+.subscribe-btn-wrap {
+  padding: 20rpx 32rpx 28rpx;
+}
+
+.subscribe-btn {
+  background: #2f6bff;
+  color: #ffffff;
+  font-size: 28rpx;
+  line-height: 80rpx;
+  height: 80rpx;
+  border-radius: 40rpx;
+  margin: 0;
+}
+
+.subscribe-btn::after {
+  border: none;
+}
+
+.subscribe-tip {
+  margin-top: 14rpx;
+  font-size: 22rpx;
+  color: #9aa2af;
+  text-align: center;
 }
 </style>

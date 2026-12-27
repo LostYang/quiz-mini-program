@@ -754,6 +754,62 @@ create table question_feedback
 ) engine = innodb comment = '题目纠错工单';
 
 -- ----------------------------
+-- 订阅消息（FR-K03：学习提醒/考试提醒/新课上线，用户主动订阅，不做到期提醒）
+-- ----------------------------
+create table message_template
+(
+    id          bigint       not null comment '主键',
+    scene       varchar(32)  not null comment '订阅场景：LEARN_REMIND 学习提醒 / EXAM_REMIND 考试提醒 / NEW_COURSE 新课上线',
+    name        varchar(64)  not null comment '场景名称（展示用）',
+    template_id varchar(64)  default null comment '微信订阅消息模板 id（公众平台申请后回填）',
+    status      varchar(20)  not null default 'ON' comment '状态：ON 启用 / OFF 停用',
+    remark      varchar(255) default null comment '备注（模板字段说明等）',
+    deleted     tinyint      not null default 0 comment '逻辑删除：0 否 / 1 是',
+    created_at  datetime     not null default current_timestamp comment '创建时间',
+    updated_at  datetime     not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key (id),
+    unique key uk_message_template_scene (scene)
+) engine = innodb comment = '订阅消息模板（固定三场景，后台维护模板 id 与启停）';
+
+create table user_subscribe
+(
+    id         bigint      not null comment '主键',
+    user_id    bigint      not null comment '学员 id',
+    scene      varchar(32) not null comment '订阅场景（同 message_template.scene）',
+    times      int         not null default 0 comment '剩余可下发次数（微信一次性订阅：前端授权一次 +1，下发成功 -1）',
+    deleted    tinyint     not null default 0 comment '逻辑删除：0 否 / 1 是',
+    created_at datetime    not null default current_timestamp comment '创建时间',
+    updated_at datetime    not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key (id),
+    unique key uk_user_subscribe (user_id, scene)
+) engine = innodb comment = '学员订阅关系（一次性订阅额度）';
+
+create table message_send_log
+(
+    id          bigint       not null comment '主键',
+    scene       varchar(32)  not null comment '订阅场景',
+    template_id varchar(64)  default null comment '下发使用的模板 id',
+    user_id     bigint       not null comment '学员 id',
+    openid      varchar(64)  default null comment '接收者 openid',
+    content     varchar(255) default null comment '消息内容摘要（thing1 文案，如课程名/提醒语）',
+    errcode     int          default null comment '微信返回 errcode（43101=用户未订阅或额度不足）',
+    errmsg      varchar(255) default null comment '微信返回 errmsg（含本地失败原因）',
+    status      varchar(20)  not null comment '状态：SUCCESS 成功 / FAIL 失败 / SKIP 联调跳过（mock 模式）',
+    deleted     tinyint      not null default 0 comment '逻辑删除：0 否 / 1 是',
+    created_at  datetime     not null default current_timestamp comment '创建时间',
+    updated_at  datetime     not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key (id),
+    key idx_msl_scene (scene, created_at),
+    key idx_msl_user (user_id)
+) engine = innodb comment = '订阅消息下发日志';
+
+-- 场景种子数据（固定三场景；下发时使用字段 thing1=内容/课程名、time2=时间）
+insert into message_template (id, scene, name, template_id, status, remark) values
+(1761500000000001001, 'LEARN_REMIND', '学习提醒', null, 'ON', '模板字段：thing1=提醒内容（≤20字）、time2=时间；申请模板时保持字段一致'),
+(1761500000000001002, 'EXAM_REMIND', '考试提醒', null, 'ON', '模板字段：thing1=提醒内容（≤20字）、time2=时间；申请模板时保持字段一致'),
+(1761500000000001003, 'NEW_COURSE', '新课上线', null, 'ON', '模板字段：thing1=课程名称（≤20字）、time2=时间；申请模板时保持字段一致');
+
+-- ----------------------------
 -- D.10 管理端映射（不建表，复用基座）
 --   admin_user     -> sys_user
 --   role           -> sys_role（权限码挂 sys_menu.perms，角色经 sys_role_menu 关联）
@@ -768,3 +824,59 @@ create table question_feedback
 -- ----------------------------
 alter table exam_attempt
     add column switch_count int not null default 0 comment '切屏次数（防作弊记录，仅提示与记录）' after submitted_at;
+
+-- ----------------------------
+-- FR-K03 订阅消息：模板/订阅关系/下发日志三张表与场景种子数据
+-- ----------------------------
+create table message_template
+(
+    id          bigint       not null comment '主键',
+    scene       varchar(32)  not null comment '订阅场景：LEARN_REMIND 学习提醒 / EXAM_REMIND 考试提醒 / NEW_COURSE 新课上线',
+    name        varchar(64)  not null comment '场景名称（展示用）',
+    template_id varchar(64)  default null comment '微信订阅消息模板 id（公众平台申请后回填）',
+    status      varchar(20)  not null default 'ON' comment '状态：ON 启用 / OFF 停用',
+    remark      varchar(255) default null comment '备注（模板字段说明等）',
+    deleted     tinyint      not null default 0 comment '逻辑删除：0 否 / 1 是',
+    created_at  datetime     not null default current_timestamp comment '创建时间',
+    updated_at  datetime     not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key (id),
+    unique key uk_message_template_scene (scene)
+) engine = innodb comment = '订阅消息模板（固定三场景，后台维护模板 id 与启停）';
+
+create table user_subscribe
+(
+    id         bigint      not null comment '主键',
+    user_id    bigint      not null comment '学员 id',
+    scene      varchar(32) not null comment '订阅场景（同 message_template.scene）',
+    times      int         not null default 0 comment '剩余可下发次数（微信一次性订阅：前端授权一次 +1，下发成功 -1）',
+    deleted    tinyint     not null default 0 comment '逻辑删除：0 否 / 1 是',
+    created_at datetime    not null default current_timestamp comment '创建时间',
+    updated_at datetime    not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key (id),
+    unique key uk_user_subscribe (user_id, scene)
+) engine = innodb comment = '学员订阅关系（一次性订阅额度）';
+
+create table message_send_log
+(
+    id          bigint       not null comment '主键',
+    scene       varchar(32)  not null comment '订阅场景',
+    template_id varchar(64)  default null comment '下发使用的模板 id',
+    user_id     bigint       not null comment '学员 id',
+    openid      varchar(64)  default null comment '接收者 openid',
+    content     varchar(255) default null comment '消息内容摘要（thing1 文案，如课程名/提醒语）',
+    errcode     int          default null comment '微信返回 errcode（43101=用户未订阅或额度不足）',
+    errmsg      varchar(255) default null comment '微信返回 errmsg（含本地失败原因）',
+    status      varchar(20)  not null comment '状态：SUCCESS 成功 / FAIL 失败 / SKIP 联调跳过（mock 模式）',
+    deleted     tinyint      not null default 0 comment '逻辑删除：0 否 / 1 是',
+    created_at  datetime     not null default current_timestamp comment '创建时间',
+    updated_at  datetime     not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key (id),
+    key idx_msl_scene (scene, created_at),
+    key idx_msl_user (user_id)
+) engine = innodb comment = '订阅消息下发日志';
+
+delete from message_template where id in (1761500000000001001, 1761500000000001002, 1761500000000001003);
+insert into message_template (id, scene, name, template_id, status, remark) values
+(1761500000000001001, 'LEARN_REMIND', '学习提醒', null, 'ON', '模板字段：thing1=提醒内容（≤20字）、time2=时间；申请模板时保持字段一致'),
+(1761500000000001002, 'EXAM_REMIND', '考试提醒', null, 'ON', '模板字段：thing1=提醒内容（≤20字）、time2=时间；申请模板时保持字段一致'),
+(1761500000000001003, 'NEW_COURSE', '新课上线', null, 'ON', '模板字段：thing1=课程名称（≤20字）、time2=时间；申请模板时保持字段一致');
