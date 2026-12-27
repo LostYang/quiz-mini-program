@@ -420,6 +420,7 @@ public class AppExamServiceImpl implements IAppExamService {
         vo.setStartedAt(attempt.getStartedAt());
         vo.setDeadlineAt(attempt.getDeadlineAt());
         vo.setSubmittedAt(attempt.getSubmittedAt());
+        vo.setSwitchCount(attempt.getSwitchCount() == null ? 0 : attempt.getSwitchCount());
         if ("IN_PROGRESS".equals(attempt.getStatus()) && snapshot != null) {
             vo.setRemainingSeconds(Math.max(
                 Duration.between(LocalDateTime.now(), attempt.getDeadlineAt()).getSeconds(), 0));
@@ -485,8 +486,29 @@ public class AppExamServiceImpl implements IAppExamService {
         vo.setAccuracy(total == 0 ? 0 : (int) Math.round(correct * 100.0 / total));
         vo.setDurationSeconds(attempt.getSubmittedAt() == null
             ? null : Duration.between(attempt.getStartedAt(), attempt.getSubmittedAt()).getSeconds());
+        vo.setSwitchCount(attempt.getSwitchCount() == null ? 0 : attempt.getSwitchCount());
         vo.setQuestions(questionReports);
         return vo;
+    }
+
+    /**
+     * 切屏上报（FR-E16 防作弊：仅提示与记录）：进行中才累计，交卷后不再变化
+     */
+    @Override
+    public int reportSwitch(Long userId, Long attemptId) {
+        ExamAttempt attempt = attemptMapper.selectById(attemptId);
+        if (attempt == null || !userId.equals(attempt.getUserId())) {
+            throw new ServiceException("考试记录不存在");
+        }
+        if (!"IN_PROGRESS".equals(attempt.getStatus())) {
+            return attempt.getSwitchCount() == null ? 0 : attempt.getSwitchCount();
+        }
+        int next = (attempt.getSwitchCount() == null ? 0 : attempt.getSwitchCount()) + 1;
+        ExamAttempt update = new ExamAttempt();
+        update.setId(attempt.getId());
+        update.setSwitchCount(next);
+        attemptMapper.updateById(update);
+        return next;
     }
 
     /**

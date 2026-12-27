@@ -38,6 +38,11 @@ public interface IAppExamService {
     AppExamReportVo submit(Long userId, Long attemptId);
 
     /**
+     * 切屏上报（FR-E16 防作弊：仅提示与记录），返回累计次数
+     */
+    int reportSwitch(Long userId, Long attemptId);
+
+    /**
      * 成绩报告（交卷后可查，含逐题解析）
      */
     AppExamReportVo report(Long userId, Long attemptId);

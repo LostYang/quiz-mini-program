@@ -85,6 +85,7 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
         <view class="score-verdict">{{ report.passed ? '恭喜通过考试' : '未达及格线' }}</view>
         <view class="score-pass-line">及格线 {{ report.passScore }} 分</view>
         <view v-if="auto" class="auto-tag">已到时自动交卷</view>
+        <view v-if="report.switchCount" class="switch-tag">切屏记录：{{ report.switchCount }} 次</view>
         <view class="score-stats">
           <view class="stat">
             <view class="stat-num">{{ report.questionCount }}</view>
@@ -262,6 +263,16 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
   color: #ffffff;
   font-size: 20rpx;
   padding: 6rpx 60rpx;
+}
+
+.switch-tag {
+  display: inline-block;
+  margin-top: 14rpx;
+  font-size: 22rpx;
+  color: #ff5b2e;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999rpx;
+  padding: 4rpx 18rpx;
 }
 
 .score-stats {

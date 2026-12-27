@@ -1,8 +1,8 @@
 <script setup>
-// 模拟考试页：倒计时、静默保存答案、答题卡、交卷确认、超时自动交卷
+// 模拟考试页：倒计时、静默保存答案、答题卡、交卷确认、超时自动交卷、切屏记录
 import { computed, ref } from 'vue'
-import { onLoad, onUnload } from '@dcloudio/uni-app'
-import { apiExamStart, apiExamAnswer, apiExamSubmit } from '@/api/quiz'
+import { onHide, onLoad, onShow, onUnload } from '@dcloudio/uni-app'
+import { apiExamStart, apiExamAnswer, apiExamSubmit, apiExamSwitch } from '@/api/quiz'
 import { formatDuration } from '@/utils/format'
 
 const blueprintId = ref(null)
@@ -18,6 +18,10 @@ const draft = ref([])
 const showCard = ref(false)
 const loading = ref(true)
 const remaining = ref(0)
+// 切屏次数（FR-E16 防作弊：仅提示与记录，不强制交卷）
+const switchCount = ref(0)
+// 离开期间有切屏，回页后提示
+let pendingNotice = false
 let timer = null
 let submittingFinal = false
 
@@ -30,6 +34,28 @@ onLoad((query) => {
 
 onUnload(() => {
   if (timer) clearInterval(timer)
+})
+
+// 切屏记录：页面隐藏（切后台/跳走）计一次；交卷跳转不计
+onHide(() => {
+  if (!attempt.value || submittingFinal) return
+  if (attempt.value.status !== 'IN_PROGRESS') return
+  switchCount.value += 1
+  pendingNotice = true
+  // 上报失败静默（本地已累计，交卷前补报口径以服务端为准）
+  apiExamSwitch(attempt.value.id).then((n) => {
+    if (typeof n === 'number') switchCount.value = n
+  }).catch(() => {})
+})
+
+onShow(() => {
+  if (!pendingNotice) return
+  pendingNotice = false
+  const tip =
+    switchCount.value >= 3
+      ? `切屏 ${switchCount.value} 次，频繁切屏将被记录，请规范作答`
+      : `切屏行为已记录（第 ${switchCount.value} 次）`
+  uni.showToast({ title: tip, icon: 'none', duration: 2500 })
 })
 
 async function init() {
@@ -46,6 +72,8 @@ async function init() {
       answers.value[a.questionId] = a.userAnswer || []
     })
     remaining.value = vo.remainingSeconds || 0
+    // 断线恢复：同步服务端切屏计数继续累计
+    switchCount.value = vo.switchCount || 0
     uni.setNavigationBarTitle({ title: title.value })
     startTimer()
     const firstUnanswered = questions.value.findIndex((q) => !answers.value[q.id])
@@ -204,6 +232,7 @@ const timeDanger = computed(() => remaining.value <= 300)
       <!-- 倒计时条 -->
       <view class="topbar">
         <view class="progress-num">{{ current + 1 }}/{{ questions.length }}</view>
+        <view v-if="switchCount" class="switch-badge">切屏 ×{{ switchCount }}</view>
         <view class="countdown" :class="{ danger: timeDanger }">⏱ {{ timeText }}</view>
         <view class="card-btn" @tap="showCard = true">答题卡</view>
       </view>
@@ -307,6 +336,15 @@ const timeDanger = computed(() => remaining.value <= 300)
   color: #26282c;
   font-size: 30rpx;
   font-weight: 700;
+}
+
+.switch-badge {
+  font-size: 22rpx;
+  color: #ff5b2e;
+  background: #fff1ec;
+  border-radius: 999rpx;
+  padding: 4rpx 14rpx;
+  margin-left: 12rpx;
 }
 
 .countdown {

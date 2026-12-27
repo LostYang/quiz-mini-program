@@ -78,6 +78,14 @@ public class AppExamController extends BaseController {
     }
 
     /**
+     * 切屏上报（FR-E16 防作弊：仅提示与记录），返回累计次数
+     */
+    @PostMapping("/attempts/{attemptId}/switch")
+    public R<Integer> reportSwitch(@PathVariable Long attemptId) {
+        return R.ok(appExamService.reportSwitch(AppUserContext.getUserId(), attemptId));
+    }
+
+    /**
      * 成绩报告（含逐题解析）
      */
     @GetMapping("/attempts/{attemptId}/report")

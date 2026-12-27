@@ -82,6 +82,11 @@ public class AppExamReportVo implements Serializable {
     private Long durationSeconds;
 
     /**
+     * 切屏次数（防作弊记录，仅提示与记录）
+     */
+    private Integer switchCount;
+
+    /**
      * 逐题作答明细（含正确答案与解析）
      */
     private List<QuestionReportVo> questions;

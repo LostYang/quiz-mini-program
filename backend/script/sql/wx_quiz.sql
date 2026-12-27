@@ -434,6 +434,7 @@ create table exam_attempt
     started_at   datetime   not null default current_timestamp comment '开始时间',
     deadline_at  datetime   default null comment '截止时间（started_at+时长，服务器时间为准）',
     submitted_at datetime   default null comment '交卷时间',
+    switch_count int        not null default 0 comment '切屏次数（防作弊记录，仅提示与记录）',
     deleted      tinyint     not null default 0 comment '逻辑删除：0 否 / 1 是',
     created_at   datetime   not null default current_timestamp comment '创建时间',
     updated_at   datetime   not null default current_timestamp on update current_timestamp comment '更新时间',
@@ -736,3 +737,10 @@ create table membership_enrollment
 --   app_config     -> sys_config
 -- ----------------------------
 
+
+-- ----------------------------
+-- 增量变更（仅已按旧版初始化过的库执行一次；全新部署无需执行）
+-- FR-E16 切屏防作弊记录：exam_attempt 增加切屏次数
+-- ----------------------------
+alter table exam_attempt
+    add column switch_count int not null default 0 comment '切屏次数（防作弊记录，仅提示与记录）' after submitted_at;

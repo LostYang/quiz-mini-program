@@ -80,4 +80,9 @@ public class ExamAttempt extends QuizEntity {
      */
     private LocalDateTime submittedAt;
 
+    /**
+     * 切屏次数（防作弊记录，仅提示与记录）
+     */
+    private Integer switchCount;
+
 }

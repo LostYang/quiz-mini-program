@@ -95,6 +95,14 @@ export function apiExamSubmit(attemptId) {
 }
 
 /**
+ * 切屏上报（FR-E16 防作弊：仅提示与记录），返回累计次数
+ * @param {number} attemptId
+ */
+export function apiExamSwitch(attemptId) {
+  return post(`/api/exam/attempts/${attemptId}/switch`, null, true)
+}
+
+/**
  * 成绩报告（逐题解析：我的答案/正确答案/解析）
  * @param {number} attemptId
  */

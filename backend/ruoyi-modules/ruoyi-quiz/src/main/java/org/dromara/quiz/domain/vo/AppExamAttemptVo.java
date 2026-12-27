@@ -92,6 +92,11 @@ public class AppExamAttemptVo implements Serializable {
     private LocalDateTime submittedAt;
 
     /**
+     * 切屏次数（防作弊记录；恢复考试时同步回前端继续累计）
+     */
+    private Integer switchCount;
+
+    /**
      * 题目列表（不含答案；仅进行中返回）
      */
     private List<AppQuestionVo> questions;
