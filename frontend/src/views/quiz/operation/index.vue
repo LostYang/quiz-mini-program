@@ -365,12 +365,10 @@ import { BANNER_LINK_TYPE_OPTIONS, bannerLinkTypeLabel, parseQuestionIds } from 
 import { listCourse } from '@/api/quiz/course';
 import type { CourseVO } from '@/api/quiz/course/types';
 import { useLoading } from '@/hooks/async/useLoading';
-import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
 import { parseTime } from '@/utils/ruoyi';
 
 const activeTab = ref('banner');
-const { showSearch } = useSearchToggle();
 const courseOptions = ref<CourseVO[]>([]);
 
 /** ==================== Banner ==================== */
