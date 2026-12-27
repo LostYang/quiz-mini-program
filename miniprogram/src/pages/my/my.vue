@@ -79,6 +79,15 @@ function goFavorites() {
   uni.navigateTo({ url: '/pages/my/favorites' })
 }
 
+// 我的纠错（FR-AQ10）：纠错工单进度与处理回复
+function goFeedback() {
+  if (!logged.value) {
+    goLogin()
+    return
+  }
+  uni.navigateTo({ url: '/pages/my/feedback' })
+}
+
 // 我的订单（FR-I09/I10）
 function goOrders() {
   if (!logged.value) {
@@ -188,6 +197,11 @@ function handleLogout() {
       <view class="menu-item" @tap="goFavorites">
         <view class="menu-icon">⭐</view>
         <view class="menu-text">我的收藏</view>
+        <view class="arrow">›</view>
+      </view>
+      <view class="menu-item" @tap="goFeedback">
+        <view class="menu-icon">✏️</view>
+        <view class="menu-text">我的纠错</view>
         <view class="arrow">›</view>
       </view>
       <view class="menu-item" @tap="goOrders">

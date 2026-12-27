@@ -44,6 +44,9 @@ insert into sys_menu values(1761500000000000053, '题目导入导出', 176150000
 insert into sys_menu values(1761500000000000054, '考试蓝图', 1761500000000000041, 4, 'examBlueprint', null, 'quiz/examBlueprint/index', 'N', 'Y', 'C', '0', '0', 'quiz:examBlueprint:list', 'form', '', '', 103, 1, sysdate(), null, null, '蓝图 CRUD 与组卷（需求 7.6 FR-AP01~06）');
 -- 考试记录（规划）
 insert into sys_menu values(1761500000000000055, '考试记录', 1761500000000000041, 5, 'examRecord', null, 'quiz/examRecord/index', 'N', 'Y', 'C', '0', '0', 'quiz:examRecord:list', 'log', '', '', 103, 1, sysdate(), null, null, '考试记录与成绩（需求 7.6 FR-AP07~10）');
+-- 纠错工单（已实现：学员端提交 + 管理端处理回复）
+insert into sys_menu values(1761500000000000056, '纠错工单', 1761500000000000041, 6, 'feedback', null, 'quiz/feedback/index', 'N', 'Y', 'C', '0', '0', 'quiz:feedback:list', 'message', '', '', 103, 1, sysdate(), null, null, '题目纠错列表与处理回复（需求 7.4 FR-AQ10）');
+insert into sys_menu values(1761500000000000057, '工单处理', 1761500000000000056, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:feedback:edit', '#', '', '', 103, 1, sysdate(), null, null, '处理状态与回复学员');
 
 -- 五、学员与交易
 insert into sys_menu values(1761500000000000061, '学员与交易', 1761500000000000001, 4, 'student', null, '', 'N', 'Y', 'M', '0', '0', '', 'peoples', '', '', 103, 1, sysdate(), null, null, '学员/授权/订单/售后（需求 7.7-7.8）');

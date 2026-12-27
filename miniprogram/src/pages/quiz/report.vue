@@ -3,11 +3,20 @@
 import { ref } from 'vue'
 import { onLoad, onShareAppMessage } from '@dcloudio/uni-app'
 import { apiExamReport } from '@/api/quiz'
+import FeedbackSheet from '@/components/FeedbackSheet.vue'
 
 const attemptId = ref(null)
 const auto = ref(0)
 const report = ref(null)
 const loading = ref(true)
+// 纠错弹层（FR-F12）：逐题纠错入口，记录当前纠错题目
+const showFeedback = ref(false)
+const feedbackQuestion = ref(null)
+
+function openFeedback(q) {
+  feedbackQuestion.value = q
+  showFeedback.value = true
+}
 
 onLoad((query) => {
   attemptId.value = query.attemptId
@@ -117,6 +126,8 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
             </view>
             <view class="rq-type">{{ TYPE_NAMES[q.type] || '题目' }}</view>
             <view class="rq-score">{{ q.score }}/{{ q.fullScore }} 分</view>
+            <!-- 逐题纠错入口（FR-F12） -->
+            <view class="rq-fb" @tap="openFeedback(q)">纠错</view>
           </view>
           <view class="rq-stem">{{ i + 1 }}. {{ q.stem }}</view>
           <!-- 题干图片（FR-C08） -->
@@ -174,6 +185,14 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
       </view>
 
       <view class="footer-btn" @tap="backToCourse">返回课程</view>
+
+      <!-- 纠错弹层（FR-C11/FR-F12） -->
+      <feedback-sheet
+        :show="showFeedback"
+        :question-id="feedbackQuestion && feedbackQuestion.questionId"
+        :stem="feedbackQuestion ? feedbackQuestion.stem : ''"
+        @close="showFeedback = false"
+      />
     </template>
   </view>
 </template>
@@ -366,6 +385,16 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
   margin-left: auto;
   color: #a0a6b0;
   font-size: 24rpx;
+}
+
+/* 逐题纠错入口（FR-F12） */
+.rq-fb {
+  margin-left: 16rpx;
+  color: #7a8290;
+  font-size: 22rpx;
+  border: 2rpx solid #e3e6eb;
+  border-radius: 999rpx;
+  padding: 2rpx 16rpx;
 }
 
 .rq-stem {

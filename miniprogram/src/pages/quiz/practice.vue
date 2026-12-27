@@ -10,6 +10,7 @@ import {
   apiFavoriteToggle,
   apiFavoriteStatus
 } from '@/api/quiz'
+import FeedbackSheet from '@/components/FeedbackSheet.vue'
 import { formatDuration } from '@/utils/format'
 
 // 页面入参：courseId 必填；mode 练习模式；chapterId 章节练习；sessionId 断点续答；title 标题
@@ -35,6 +36,8 @@ const enterTs = ref(0)
 // 收藏状态（FR-G06）：qid -> true 已收藏；练习中可收藏/取消
 const favoriteMap = ref({})
 const favBusy = ref(false)
+// 纠错弹层（FR-F12）：当前题纠错入口
+const showFeedback = ref(false)
 
 onLoad((query) => {
   courseId.value = query.courseId
@@ -324,6 +327,8 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
           <view class="q-fav" :class="{ active: isFav }" @tap="toggleFavorite">
             {{ isFav ? '★' : '☆' }}
           </view>
+          <!-- 纠错入口（FR-F12） -->
+          <view class="q-fb" @tap="showFeedback = true">纠错</view>
         </view>
         <view class="q-stem">{{ currentQuestion.stem }}</view>
         <!-- 题干图片（FR-C08） -->
@@ -426,6 +431,13 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
           </view>
         </view>
       </view>
+      <!-- 纠错弹层（FR-C11/FR-F12） -->
+      <feedback-sheet
+        :show="showFeedback"
+        :question-id="currentQuestion.id"
+        :stem="currentQuestion.stem"
+        @close="showFeedback = false"
+      />
     </template>
 
     <!-- 完成汇总 -->
@@ -529,10 +541,20 @@ const DIFF_NAMES = { EASY: '简单', MEDIUM: '中等', HARD: '较难' }
 }
 
 .q-fav {
-  margin-left: auto;
+  margin-left: 16rpx;
   font-size: 40rpx;
   color: #c3c8d1;
   padding: 4rpx 8rpx;
+}
+
+/* 纠错入口（FR-F12） */
+.q-fb {
+  margin-left: auto;
+  color: #7a8290;
+  font-size: 24rpx;
+  border: 2rpx solid #e3e6eb;
+  border-radius: 999rpx;
+  padding: 2rpx 18rpx;
 }
 
 .q-fav.active {

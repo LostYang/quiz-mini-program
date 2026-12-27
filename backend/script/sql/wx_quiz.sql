@@ -730,6 +730,30 @@ create table membership_enrollment
 ) engine = innodb comment = '会员授权（P2 可选）';
 
 -- ----------------------------
+-- 题目纠错工单（FR-C11/FR-F12/FR-AQ10）
+-- ----------------------------
+create table question_feedback
+(
+    id          bigint        not null comment '主键',
+    user_id     bigint        not null comment '提交学员 id',
+    question_id bigint        not null comment '题目 id',
+    bank_id     bigint        default null comment '题库 id（冗余，便于管理端筛选）',
+    type        varchar(20)   not null comment '类型：ANSWER 答案错误 / ANALYSIS 解析错误 / TYPO 错别字 / IMAGE 图片问题 / OTHER 其他',
+    content     varchar(1000) not null comment '问题描述',
+    status      varchar(20)   not null default 'PENDING' comment '状态：PENDING 待处理 / ACCEPTED 已采纳 / REJECTED 不成立 / CLOSED 已关闭',
+    reply       varchar(1000) default null comment '处理回复（学员端可见）',
+    handled_by  bigint        default null comment '处理人（sys_user id）',
+    handled_at  datetime      default null comment '处理时间',
+    deleted     tinyint       not null default 0 comment '逻辑删除：0 否 / 1 是',
+    created_at  datetime      not null default current_timestamp comment '创建时间',
+    updated_at  datetime      not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key (id),
+    key idx_qf_user (user_id, status),
+    key idx_qf_status (status, created_at),
+    key idx_qf_question (question_id)
+) engine = innodb comment = '题目纠错工单';
+
+-- ----------------------------
 -- D.10 管理端映射（不建表，复用基座）
 --   admin_user     -> sys_user
 --   role           -> sys_role（权限码挂 sys_menu.perms，角色经 sys_role_menu 关联）
