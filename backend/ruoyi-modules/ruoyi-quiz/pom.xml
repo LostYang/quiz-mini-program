@@ -65,6 +65,12 @@
             <artifactId>minio</artifactId>
             <version>8.5.12</version>
         </dependency>
+
+        <!-- 兑换图形验证码（FR-I21，版本由 hutool-bom 管理） -->
+        <dependency>
+            <groupId>cn.hutool</groupId>
+            <artifactId>hutool-captcha</artifactId>
+        </dependency>
     </dependencies>
 
 </project>

@@ -1,11 +1,15 @@
 <script setup>
-// 兑换中心：输入 12 位兑换码核销开课（核心闭环：POST /api/redeem）
+// 兑换中心：输入 12 位兑换码核销开课（核心闭环：POST /api/redeem，FR-I21 图形验证码防刷）
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import { apiRedeem } from '@/api/redeem'
+import { apiRedeem, apiRedeemCaptcha } from '@/api/redeem'
 import { isLoggedIn } from '@/store/user'
 
 const code = ref('')
+// 图形验证码（FR-I21）：图片 data URL + 本次标识 + 用户输入
+const captchaId = ref('')
+const captchaCode = ref('')
+const captchaImage = ref('')
 const submitting = ref(false)
 // 兑换成功结果 { courseId, courseName, enrollmentId, orderId }
 const result = ref(null)
@@ -14,7 +18,22 @@ const logged = ref(isLoggedIn())
 // onShow 刷新登录态（从登录页返回后按钮态切换）
 onShow(() => {
   logged.value = isLoggedIn()
+  // 验证码可能已过期，返回页面时刷新（无验证码时拉取）
+  loadCaptcha()
 })
+
+// 拉取/刷新图形验证码
+function loadCaptcha() {
+  apiRedeemCaptcha()
+    .then((c) => {
+      captchaId.value = c.captchaId
+      captchaImage.value = c.image
+      captchaCode.value = ''
+    })
+    .catch(() => {
+      captchaImage.value = ''
+    })
+}
 
 async function handleRedeem() {
   if (!logged.value) {
@@ -30,15 +49,28 @@ async function handleRedeem() {
     uni.showToast({ title: '兑换码应为 12 位字母数字', icon: 'none' })
     return
   }
+  const captcha = captchaCode.value.trim()
+  if (!captcha) {
+    uni.showToast({ title: '请输入图形验证码', icon: 'none' })
+    return
+  }
   if (submitting.value) return
   submitting.value = true
   result.value = null
   try {
-    result.value = await apiRedeem(value)
+    result.value = await apiRedeem({
+      code: value,
+      captchaId: captchaId.value,
+      captchaCode: captcha
+    })
     code.value = ''
+    captchaCode.value = ''
     uni.showToast({ title: '兑换成功', icon: 'success' })
+    // 兑换成功后原验证码已消耗，刷新备用
+    loadCaptcha()
   } catch (e) {
-    // 失败原因已在请求层 toast（兑换码无效/已被使用/已过期等）
+    // 失败原因已在请求层 toast（验证码错误/兑换码无效/已被使用/已过期等）；验证码已失效，重新拉取
+    loadCaptcha()
   } finally {
     submitting.value = false
   }
@@ -69,6 +101,24 @@ function goLogin() {
           placeholder-class="ph"
         />
       </view>
+      <view class="captcha-row">
+        <input
+          v-model="captchaCode"
+          class="captcha-input"
+          maxlength="4"
+          placeholder="图形验证码"
+          placeholder-class="ph"
+        />
+        <image
+          v-if="captchaImage"
+          class="captcha-img"
+          :src="captchaImage"
+          mode="aspectFill"
+          @tap="loadCaptcha"
+        />
+        <view v-else class="captcha-img captcha-loading" @tap="loadCaptcha">点击加载</view>
+      </view>
+      <view v-if="captchaImage" class="captcha-tip">看不清？点击图片换一张</view>
       <button
         class="redeem-btn"
         :loading="submitting"
@@ -141,6 +191,45 @@ function goLogin() {
   color: #a0a6b0;
   letter-spacing: 0;
   font-size: 28rpx;
+}
+
+.captcha-row {
+  margin-top: 24rpx;
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.captcha-input {
+  flex: 1;
+  background: #f5f6f8;
+  border-radius: 12rpx;
+  padding: 20rpx 24rpx;
+  font-size: 32rpx;
+  text-align: center;
+}
+
+.captcha-img {
+  width: 200rpx;
+  height: 80rpx;
+  border-radius: 12rpx;
+  flex-shrink: 0;
+}
+
+.captcha-loading {
+  background: #f5f6f8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  color: #7a8290;
+}
+
+.captcha-tip {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: #a0a6b0;
+  text-align: right;
 }
 
 .redeem-btn {
