@@ -71,3 +71,26 @@ insert into sys_menu values(1761500000000000095, '兑换码明细', 176150000000
 
 -- 七、运营内容
 insert into sys_menu values(1761500000000000101, '运营内容', 1761500000000000001, 6, 'operation', null, 'quiz/operation/index', 'N', 'Y', 'C', '0', '0', 'quiz:operation:list', 'star', '', '', 103, 1, sysdate(), null, null, 'Banner/公告/推荐位/客服/协议（需求 7.12）');
+
+-- ----------------------------------------------------------------------------
+-- 八、按钮级权限补全（页面补全切片：与 ruoyi-quiz 各 Controller @SaCheckPermission 对齐）
+--   菜单 ID 号段 1761500000000000111 起；delete 先行保证可重复执行。
+--   批次①：培训项目/工种/科目/题库（含题库章节管理，复用题库按钮权限）
+-- ----------------------------------------------------------------------------
+delete from sys_menu where menu_id between 1761500000000000111 and 1761500000000000126;
+insert into sys_menu values(1761500000000000111, '项目查询', 1761500000000000031, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:trainingProject:query', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000112, '项目新增', 1761500000000000031, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:trainingProject:add', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000113, '项目修改', 1761500000000000031, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:trainingProject:edit', '#', '', '', 103, 1, sysdate(), null, null, '含启用/停用');
+insert into sys_menu values(1761500000000000114, '项目删除', 1761500000000000031, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:trainingProject:remove', '#', '', '', 103, 1, sysdate(), null, null, '批量删除，存在下级数据拒绝');
+insert into sys_menu values(1761500000000000115, '工种查询', 1761500000000000032, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:workType:query', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000116, '工种新增', 1761500000000000032, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:workType:add', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000117, '工种修改', 1761500000000000032, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:workType:edit', '#', '', '', 103, 1, sysdate(), null, null, '含启用/停用');
+insert into sys_menu values(1761500000000000118, '工种删除', 1761500000000000032, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:workType:remove', '#', '', '', 103, 1, sysdate(), null, null, '批量删除，存在下级数据拒绝');
+insert into sys_menu values(1761500000000000119, '科目查询', 1761500000000000033, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:subject:query', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000120, '科目新增', 1761500000000000033, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:subject:add', '#', '', '', 103, 1, sysdate(), null, null, '');
+insert into sys_menu values(1761500000000000121, '科目修改', 1761500000000000033, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:subject:edit', '#', '', '', 103, 1, sysdate(), null, null, '含启用/停用');
+insert into sys_menu values(1761500000000000122, '科目删除', 1761500000000000033, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:subject:remove', '#', '', '', 103, 1, sysdate(), null, null, '批量删除，存在下级数据拒绝');
+insert into sys_menu values(1761500000000000123, '题库查询', 1761500000000000051, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:questionBank:query', '#', '', '', 103, 1, sysdate(), null, null, '含章节树查询');
+insert into sys_menu values(1761500000000000124, '题库新增', 1761500000000000051, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:questionBank:add', '#', '', '', 103, 1, sysdate(), null, null, '含新增章节');
+insert into sys_menu values(1761500000000000125, '题库修改', 1761500000000000051, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:questionBank:edit', '#', '', '', 103, 1, sysdate(), null, null, '含上架/下架与章节修改');
+insert into sys_menu values(1761500000000000126, '题库删除', 1761500000000000051, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:questionBank:remove', '#', '', '', 103, 1, sysdate(), null, null, '批量删除，含章节删除');
