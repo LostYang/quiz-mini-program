@@ -24,3 +24,11 @@ export function apiStatsSummary() {
 export function apiStatsCourses() {
   return get('/api/stats/courses', null, true)
 }
+
+/**
+ * 继续学习（FR-B03/D09）：最近学习课程 + 视频断点 + 题库进度 + 上次时间 + 一键继续落点
+ * @returns {Promise<Object|null>} AppContinueVo；无学习记录时 data 为 null
+ */
+export function apiStatsContinue() {
+  return get('/api/stats/continue', null, true)
+}

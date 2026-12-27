@@ -110,6 +110,14 @@ async function loadExams() {
 
 const authorized = computed(() => !!(course.value && course.value.authorized))
 
+// 有学习进度（视频断点或进行中的练习）时按钮切换为「继续学习」（FR-D09）
+const hasProgress = computed(
+  () =>
+    chapters.value.some((ch) =>
+      (ch.videos || []).some((v) => v.completed !== 1 && (v.lastPositionSeconds || 0) > 0)
+    ) || !!lastSession.value
+)
+
 const priceText = computed(() => {
   const c = course.value
   if (!c) return ''
@@ -572,7 +580,9 @@ function ruleLabel(r) {
 
       <!-- 底部操作条 -->
       <view class="footer">
-        <view v-if="authorized" class="footer-btn primary" @tap="startStudy">开始学习</view>
+        <view v-if="authorized" class="footer-btn primary" @tap="startStudy">
+          {{ hasProgress ? '继续学习' : '开始学习' }}
+        </view>
         <view v-else-if="needBuy" class="footer-buy">
           <view class="footer-btn ghost" @tap="goRedeem">兑换码开通</view>
           <view class="footer-btn primary" @tap="openPay">立即购买</view>

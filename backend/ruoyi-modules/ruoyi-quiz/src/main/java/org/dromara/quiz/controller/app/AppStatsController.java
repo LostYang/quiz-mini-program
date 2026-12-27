@@ -4,6 +4,7 @@ import cn.dev33.satoken.annotation.SaIgnore;
 import lombok.RequiredArgsConstructor;
 import org.dromara.common.core.domain.R;
 import org.dromara.common.web.core.BaseController;
+import org.dromara.quiz.domain.vo.AppContinueVo;
 import org.dromara.quiz.domain.vo.AppStatsCourseVo;
 import org.dromara.quiz.domain.vo.AppStatsSummaryVo;
 import org.dromara.quiz.domain.vo.AppStatsTodayVo;
@@ -50,5 +51,13 @@ public class AppStatsController extends BaseController {
     @GetMapping("/courses")
     public R<List<AppStatsCourseVo>> courses() {
         return R.ok(statsService.courses(AppUserContext.getUserId()));
+    }
+
+    /**
+     * 继续学习（FR-B03/D09）：最近学习课程 + 视频断点 + 题库进度 + 上次时间 + 一键继续落点
+     */
+    @GetMapping("/continue")
+    public R<AppContinueVo> continueStudy() {
+        return R.ok(statsService.continueStudy(AppUserContext.getUserId()));
     }
 }

@@ -1,5 +1,6 @@
 package org.dromara.quiz.service;
 
+import org.dromara.quiz.domain.vo.AppContinueVo;
 import org.dromara.quiz.domain.vo.AppStatsCourseVo;
 import org.dromara.quiz.domain.vo.AppStatsSummaryVo;
 import org.dromara.quiz.domain.vo.AppStatsTodayVo;
@@ -25,4 +26,9 @@ public interface IAppStatsService {
      * 我的课程学习进度（已开通课程逐课：题库已做/总题数、正确率、考试次数、最近学习时间）
      */
     List<AppStatsCourseVo> courses(Long userId);
+
+    /**
+     * 继续学习（FR-B03/D09）：最近学习课程 + 视频断点 + 题库进度 + 一键继续落点；无学习记录返回 null
+     */
+    AppContinueVo continueStudy(Long userId);
 }

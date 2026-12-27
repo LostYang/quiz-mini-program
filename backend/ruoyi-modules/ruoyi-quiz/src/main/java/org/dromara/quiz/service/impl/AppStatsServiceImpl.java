@@ -5,13 +5,16 @@ import lombok.RequiredArgsConstructor;
 import org.dromara.quiz.domain.Course;
 import org.dromara.quiz.domain.CourseBank;
 import org.dromara.quiz.domain.CourseEnrollment;
+import org.dromara.quiz.domain.CourseVideo;
 import org.dromara.quiz.domain.ExamAttempt;
 import org.dromara.quiz.domain.ExamBlueprint;
 import org.dromara.quiz.domain.Favorite;
+import org.dromara.quiz.domain.LearningProgress;
 import org.dromara.quiz.domain.PracticeAnswer;
 import org.dromara.quiz.domain.PracticeSession;
 import org.dromara.quiz.domain.Question;
 import org.dromara.quiz.domain.WrongBook;
+import org.dromara.quiz.domain.vo.AppContinueVo;
 import org.dromara.quiz.domain.vo.AppStatsCourseVo;
 import org.dromara.quiz.domain.vo.AppStatsSummaryVo;
 import org.dromara.quiz.domain.vo.AppStatsTodayVo;
@@ -19,9 +22,11 @@ import org.dromara.quiz.enums.EnrollmentStatus;
 import org.dromara.quiz.mapper.CourseBankMapper;
 import org.dromara.quiz.mapper.CourseEnrollmentMapper;
 import org.dromara.quiz.mapper.CourseMapper;
+import org.dromara.quiz.mapper.CourseVideoMapper;
 import org.dromara.quiz.mapper.ExamAttemptMapper;
 import org.dromara.quiz.mapper.ExamBlueprintMapper;
 import org.dromara.quiz.mapper.FavoriteMapper;
+import org.dromara.quiz.mapper.LearningProgressMapper;
 import org.dromara.quiz.mapper.PracticeAnswerMapper;
 import org.dromara.quiz.mapper.PracticeSessionMapper;
 import org.dromara.quiz.mapper.QuestionMapper;
@@ -37,12 +42,13 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 小程序端学习统计Service实现（FR-H01/H02/H03）
+ * 小程序端学习统计Service实现（FR-H01/H02/H03 + FR-B03 继续学习）
  * <p>
  * 统计口径（需求 §6.10）：
  * 1. 正确率 = 答对题数 ÷ 已判分客观题数（练习即时判分、考试交卷判分，本题库全客观题）；
@@ -75,6 +81,8 @@ public class AppStatsServiceImpl implements IAppStatsService {
     private final QuestionMapper questionMapper;
     private final WrongBookMapper wrongBookMapper;
     private final FavoriteMapper favoriteMapper;
+    private final LearningProgressMapper progressMapper;
+    private final CourseVideoMapper videoMapper;
 
     @Override
     public AppStatsTodayVo today(Long userId) {
@@ -238,6 +246,153 @@ public class AppStatsServiceImpl implements IAppStatsService {
         vos.sort(Comparator.comparing(AppStatsCourseVo::getLastStudyAt,
             Comparator.nullsLast(Comparator.reverseOrder())));
         return vos;
+    }
+
+    /**
+     * 继续学习（FR-B03/D09）：
+     * 1. 已开通课程中取最近有学习活动的一门（视频进度更新/最近作答/最近开考的最大值）；
+     * 2. 视频断点 = 该课程最近观看的未完成且仍在上架的课时；
+     * 3. 题库进度口径与 courses() 一致（跨会话累计作答次数）；
+     * 4. 一键继续落点：视频断点 > 进行中的练习会话 > 课程详情。
+     */
+    @Override
+    public AppContinueVo continueStudy(Long userId) {
+        List<Long> courseIds = enrollmentMapper.selectList(Wrappers.lambdaQuery(CourseEnrollment.class)
+                .select(CourseEnrollment::getCourseId)
+                .eq(CourseEnrollment::getUserId, userId)
+                .eq(CourseEnrollment::getStatus, EnrollmentStatus.ACTIVE.getCode()))
+            .stream().map(CourseEnrollment::getCourseId).distinct().toList();
+        if (courseIds.isEmpty()) {
+            return null;
+        }
+
+        // 视频学习进度：断点与最近观看时间
+        List<LearningProgress> progresses = progressMapper.selectList(Wrappers.lambdaQuery(LearningProgress.class)
+            .select(LearningProgress::getCourseId, LearningProgress::getVideoId,
+                LearningProgress::getLastPositionSeconds, LearningProgress::getWatchedSeconds,
+                LearningProgress::getCompleted, LearningProgress::getUpdatedAt)
+            .eq(LearningProgress::getUserId, userId)
+            .in(LearningProgress::getCourseId, courseIds));
+        Map<Long, LocalDateTime> lastVideoAt = progresses.stream()
+            .filter(p -> p.getUpdatedAt() != null)
+            .collect(Collectors.toMap(LearningProgress::getCourseId, LearningProgress::getUpdatedAt,
+                (a, b) -> a.isAfter(b) ? a : b));
+
+        // 练习作答：题库进度与最近作答时间
+        List<PracticeSession> sessions = sessionMapper.selectList(Wrappers.lambdaQuery(PracticeSession.class)
+            .select(PracticeSession::getId, PracticeSession::getCourseId, PracticeSession::getStatus)
+            .eq(PracticeSession::getUserId, userId)
+            .in(PracticeSession::getCourseId, courseIds));
+        List<Long> allSessionIds = sessions.stream().map(PracticeSession::getId).toList();
+        List<PracticeAnswer> allAnswers = allSessionIds.isEmpty() ? List.of()
+            : answerMapper.selectList(Wrappers.lambdaQuery(PracticeAnswer.class)
+                .select(PracticeAnswer::getSessionId, PracticeAnswer::getIsCorrect, PracticeAnswer::getAnsweredAt)
+                .in(PracticeAnswer::getSessionId, allSessionIds));
+        Map<Long, List<PracticeAnswer>> answersBySession = allAnswers.stream()
+            .collect(Collectors.groupingBy(PracticeAnswer::getSessionId));
+        Map<Long, List<PracticeAnswer>> answersByCourse = sessions.stream()
+            .collect(Collectors.groupingBy(PracticeSession::getCourseId,
+                Collectors.flatMapping(s -> answersBySession.getOrDefault(s.getId(), List.of()).stream(),
+                    Collectors.toList())));
+
+        // 最近开考时间（已交卷口径，与 courses() 一致）
+        Map<Long, LocalDateTime> lastExamAt = submittedAttempts(userId, null).stream()
+            .filter(e -> e.getCourseId() != null && e.getStartedAt() != null)
+            .collect(Collectors.toMap(ExamAttempt::getCourseId, ExamAttempt::getStartedAt,
+                (a, b) -> a.isAfter(b) ? a : b));
+
+        // 取最近有学习活动的课程；无任何记录则不展示卡片
+        Long targetCourseId = null;
+        LocalDateTime lastStudyAt = null;
+        for (Long courseId : courseIds) {
+            LocalDateTime t = maxOf(lastVideoAt.get(courseId),
+                maxOf(latestAnswerAt(answersByCourse.getOrDefault(courseId, List.of())), lastExamAt.get(courseId)));
+            if (t != null && (lastStudyAt == null || t.isAfter(lastStudyAt))) {
+                lastStudyAt = t;
+                targetCourseId = courseId;
+            }
+        }
+        if (targetCourseId == null) {
+            return null;
+        }
+        final Long activeCourseId = targetCourseId;
+        Course course = courseMapper.selectById(activeCourseId);
+        if (course == null) {
+            return null;
+        }
+
+        AppContinueVo vo = new AppContinueVo();
+        vo.setCourseId(activeCourseId);
+        vo.setCourseName(course.getName());
+        vo.setCover(course.getCover());
+        vo.setLastStudyAt(lastStudyAt);
+
+        // 题库进度
+        List<PracticeAnswer> courseAnswers = answersByCourse.getOrDefault(activeCourseId, List.of());
+        int answered = courseAnswers.size();
+        int correct = (int) courseAnswers.stream().filter(a -> Integer.valueOf(1).equals(a.getIsCorrect())).count();
+        vo.setAnswered(answered);
+        vo.setQuestionTotal(courseQuestionTotal(activeCourseId));
+        vo.setAccuracy(accuracy(correct, answered));
+
+        // 视频断点：最近观看的未完成课时（课时需仍在上架）
+        LearningProgress bp = progresses.stream()
+            .filter(p -> activeCourseId.equals(p.getCourseId()) && !Integer.valueOf(1).equals(p.getCompleted()))
+            .max(Comparator.comparing(LearningProgress::getUpdatedAt,
+                Comparator.nullsFirst(Comparator.naturalOrder())))
+            .orElse(null);
+        if (bp != null) {
+            CourseVideo video = videoMapper.selectById(bp.getVideoId());
+            if (video != null && "ON".equals(video.getStatus())) {
+                vo.setVideoId(video.getId());
+                vo.setVideoTitle(video.getTitle());
+                vo.setVideoDuration(video.getDuration());
+                vo.setLastPositionSeconds(bp.getLastPositionSeconds());
+                vo.setWatchedSeconds(bp.getWatchedSeconds());
+            }
+        }
+
+        // 一键继续落点
+        if (vo.getVideoId() != null) {
+            vo.setResumeType("VIDEO");
+        } else {
+            PracticeSession resume = sessions.stream()
+                .filter(s -> activeCourseId.equals(s.getCourseId()) && "IN_PROGRESS".equals(s.getStatus()))
+                .max(Comparator.comparing(PracticeSession::getId))
+                .orElse(null);
+            if (resume != null) {
+                vo.setResumeType("PRACTICE");
+                vo.setSessionId(resume.getId());
+            } else {
+                vo.setResumeType("COURSE");
+            }
+        }
+        return vo;
+    }
+
+    /**
+     * 作答列表中最近作答时间
+     */
+    private LocalDateTime latestAnswerAt(List<PracticeAnswer> answers) {
+        return answers.stream().map(PracticeAnswer::getAnsweredAt)
+            .filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
+    }
+
+    /**
+     * 课程在架总题数（绑定题库合计）
+     */
+    private int courseQuestionTotal(Long courseId) {
+        List<Long> bankIds = courseBankMapper.selectList(Wrappers.lambdaQuery(CourseBank.class)
+                .select(CourseBank::getBankId)
+                .eq(CourseBank::getCourseId, courseId))
+            .stream().map(CourseBank::getBankId).toList();
+        if (bankIds.isEmpty()) {
+            return 0;
+        }
+        Long count = questionMapper.selectCount(Wrappers.lambdaQuery(Question.class)
+            .eq(Question::getStatus, "PUBLISHED")
+            .in(Question::getBankId, bankIds));
+        return count == null ? 0 : count.intValue();
     }
 
     /**
