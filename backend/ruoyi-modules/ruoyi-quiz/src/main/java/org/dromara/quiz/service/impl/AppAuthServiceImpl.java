@@ -13,12 +13,35 @@ import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.redis.utils.RedisUtils;
 import org.dromara.quiz.config.WechatProperties;
 import org.dromara.quiz.domain.AppUser;
+import org.dromara.quiz.domain.CourseEnrollment;
+import org.dromara.quiz.domain.ExamAnswer;
+import org.dromara.quiz.domain.ExamAttempt;
+import org.dromara.quiz.domain.Favorite;
+import org.dromara.quiz.domain.LearningProgress;
+import org.dromara.quiz.domain.PracticeAnswer;
+import org.dromara.quiz.domain.PracticeSession;
+import org.dromara.quiz.domain.StudyRecord;
+import org.dromara.quiz.domain.UserProfile;
+import org.dromara.quiz.domain.WrongBook;
 import org.dromara.quiz.domain.bo.AppLoginBo;
 import org.dromara.quiz.domain.vo.AppLoginVo;
 import org.dromara.quiz.mapper.AppUserMapper;
+import org.dromara.quiz.mapper.CourseEnrollmentMapper;
+import org.dromara.quiz.mapper.ExamAnswerMapper;
+import org.dromara.quiz.mapper.ExamAttemptMapper;
+import org.dromara.quiz.mapper.FavoriteMapper;
+import org.dromara.quiz.mapper.LearningProgressMapper;
+import org.dromara.quiz.mapper.PracticeAnswerMapper;
+import org.dromara.quiz.mapper.PracticeSessionMapper;
+import org.dromara.quiz.mapper.StudyRecordMapper;
+import org.dromara.quiz.mapper.UserProfileMapper;
+import org.dromara.quiz.mapper.WrongBookMapper;
 import org.dromara.quiz.service.IAppAuthService;
 import org.dromara.quiz.utils.AppUserContext;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 /**
  * 小程序学员登录Service实现
@@ -44,6 +67,16 @@ public class AppAuthServiceImpl implements IAppAuthService {
 
     private final AppUserMapper appUserMapper;
     private final WechatProperties wechatProperties;
+    private final PracticeSessionMapper practiceSessionMapper;
+    private final PracticeAnswerMapper practiceAnswerMapper;
+    private final ExamAttemptMapper examAttemptMapper;
+    private final ExamAnswerMapper examAnswerMapper;
+    private final StudyRecordMapper studyRecordMapper;
+    private final LearningProgressMapper learningProgressMapper;
+    private final FavoriteMapper favoriteMapper;
+    private final WrongBookMapper wrongBookMapper;
+    private final CourseEnrollmentMapper courseEnrollmentMapper;
+    private final UserProfileMapper userProfileMapper;
 
     @Override
     public AppLoginVo login(AppLoginBo bo) {
@@ -85,6 +118,61 @@ public class AppAuthServiceImpl implements IAppAuthService {
         if (StrUtil.isNotBlank(token)) {
             RedisUtils.deleteObject(AppUserContext.TOKEN_KEY_PREFIX + token);
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deletionAccount(Long userId) {
+        AppUser user = appUserMapper.selectById(userId);
+        if (user == null || "DELETED".equals(user.getStatus())) {
+            // 已注销账号幂等处理
+            return;
+        }
+        // 练习：作答按会话关联，先删作答再删会话
+        List<Long> sessionIds = practiceSessionMapper.selectList(Wrappers.lambdaQuery(PracticeSession.class)
+                .select(PracticeSession::getId)
+                .eq(PracticeSession::getUserId, userId))
+            .stream().map(PracticeSession::getId).toList();
+        if (!sessionIds.isEmpty()) {
+            practiceAnswerMapper.delete(Wrappers.lambdaQuery(PracticeAnswer.class)
+                .in(PracticeAnswer::getSessionId, sessionIds));
+            practiceSessionMapper.deleteByIds(sessionIds);
+        }
+        // 考试：作答按考试记录关联，先删作答再删记录
+        List<Long> attemptIds = examAttemptMapper.selectList(Wrappers.lambdaQuery(ExamAttempt.class)
+                .select(ExamAttempt::getId)
+                .eq(ExamAttempt::getUserId, userId))
+            .stream().map(ExamAttempt::getId).toList();
+        if (!attemptIds.isEmpty()) {
+            examAnswerMapper.delete(Wrappers.lambdaQuery(ExamAnswer.class)
+                .in(ExamAnswer::getAttemptId, attemptIds));
+            examAttemptMapper.deleteByIds(attemptIds);
+        }
+        // 学习进度/学时/收藏/错题本/课程授权/身份资料
+        learningProgressMapper.delete(Wrappers.lambdaQuery(LearningProgress.class)
+            .eq(LearningProgress::getUserId, userId));
+        studyRecordMapper.delete(Wrappers.lambdaQuery(StudyRecord.class)
+            .eq(StudyRecord::getUserId, userId));
+        favoriteMapper.delete(Wrappers.lambdaQuery(Favorite.class)
+            .eq(Favorite::getUserId, userId));
+        wrongBookMapper.delete(Wrappers.lambdaQuery(WrongBook.class)
+            .eq(WrongBook::getUserId, userId));
+        courseEnrollmentMapper.delete(Wrappers.lambdaQuery(CourseEnrollment.class)
+            .eq(CourseEnrollment::getUserId, userId));
+        userProfileMapper.delete(Wrappers.lambdaQuery(UserProfile.class)
+            .eq(UserProfile::getUserId, userId));
+        // 订单/支付流水/兑换核销/售后工单等交易记录按法规保留，不做删除
+        // 账号匿名化：解除微信绑定（openid 改唯一占位，同微信号可重新注册新账号）
+        user.setOpenid("deleted-" + user.getId());
+        user.setUnionid(null);
+        user.setSessionKey(null);
+        user.setNickname("已注销用户");
+        user.setAvatar(null);
+        user.setPhone(null);
+        user.setStatus("DELETED");
+        appUserMapper.updateById(user);
+        // 销毁当前会话
+        logout();
     }
 
     /**

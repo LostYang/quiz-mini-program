@@ -86,6 +86,11 @@ function goService() {
   uni.navigateTo({ url: '/pages/my/service' })
 }
 
+// 设置（FR-J09）：清缓存/协议/账号注销
+function goSettings() {
+  uni.navigateTo({ url: '/pages/my/settings' })
+}
+
 function handleLogout() {
   uni.showModal({
     title: '提示',
@@ -176,6 +181,11 @@ function handleLogout() {
       <view class="menu-item" @tap="goService">
         <view class="menu-icon">💬</view>
         <view class="menu-text">联系客服</view>
+        <view class="arrow">›</view>
+      </view>
+      <view class="menu-item" @tap="goSettings">
+        <view class="menu-icon">⚙️</view>
+        <view class="menu-text">设置</view>
         <view class="arrow">›</view>
       </view>
     </view>

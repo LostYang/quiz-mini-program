@@ -17,4 +17,10 @@ public interface IAppAuthService {
      * 退出登录：销毁当前请求 token 对应的学员会话
      */
     void logout();
+
+    /**
+     * 账号注销（FR-A06/J12）：删除学习类数据（进度/学时/练习/考试/收藏/错题/授权/身份资料），
+     * 账号匿名化并解除微信绑定；订单/支付流水/兑换核销/售后工单等交易记录按法规保留
+     */
+    void deletionAccount(Long userId);
 }

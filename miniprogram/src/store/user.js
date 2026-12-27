@@ -52,3 +52,12 @@ export async function logout() {
   token.value = ''
   user.value = null
 }
+
+/**
+ * 仅清理本地登录态（账号注销等后端会话已销毁的场景，避免再触发登出请求被静默重登）
+ */
+export function clearLocalLogin() {
+  clearLogin()
+  token.value = ''
+  user.value = null
+}
