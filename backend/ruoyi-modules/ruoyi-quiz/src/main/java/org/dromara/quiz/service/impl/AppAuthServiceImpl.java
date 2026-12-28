@@ -18,10 +18,13 @@ import org.dromara.quiz.domain.ExamAnswer;
 import org.dromara.quiz.domain.ExamAttempt;
 import org.dromara.quiz.domain.Favorite;
 import org.dromara.quiz.domain.LearningProgress;
+import org.dromara.quiz.domain.MembershipEnrollment;
+import org.dromara.quiz.domain.Note;
 import org.dromara.quiz.domain.PracticeAnswer;
 import org.dromara.quiz.domain.PracticeSession;
 import org.dromara.quiz.domain.StudyRecord;
 import org.dromara.quiz.domain.UserProfile;
+import org.dromara.quiz.domain.UserSubscribe;
 import org.dromara.quiz.domain.WrongBook;
 import org.dromara.quiz.domain.bo.AppLoginBo;
 import org.dromara.quiz.domain.vo.AppLoginVo;
@@ -31,10 +34,13 @@ import org.dromara.quiz.mapper.ExamAnswerMapper;
 import org.dromara.quiz.mapper.ExamAttemptMapper;
 import org.dromara.quiz.mapper.FavoriteMapper;
 import org.dromara.quiz.mapper.LearningProgressMapper;
+import org.dromara.quiz.mapper.MembershipEnrollmentMapper;
+import org.dromara.quiz.mapper.NoteMapper;
 import org.dromara.quiz.mapper.PracticeAnswerMapper;
 import org.dromara.quiz.mapper.PracticeSessionMapper;
 import org.dromara.quiz.mapper.StudyRecordMapper;
 import org.dromara.quiz.mapper.UserProfileMapper;
+import org.dromara.quiz.mapper.UserSubscribeMapper;
 import org.dromara.quiz.mapper.WrongBookMapper;
 import org.dromara.quiz.service.IAppAuthService;
 import org.dromara.quiz.utils.AppUserContext;
@@ -76,7 +82,10 @@ public class AppAuthServiceImpl implements IAppAuthService {
     private final FavoriteMapper favoriteMapper;
     private final WrongBookMapper wrongBookMapper;
     private final CourseEnrollmentMapper courseEnrollmentMapper;
+    private final MembershipEnrollmentMapper membershipEnrollmentMapper;
     private final UserProfileMapper userProfileMapper;
+    private final NoteMapper noteMapper;
+    private final UserSubscribeMapper userSubscribeMapper;
 
     @Override
     public AppLoginVo login(AppLoginBo bo) {
@@ -148,7 +157,7 @@ public class AppAuthServiceImpl implements IAppAuthService {
                 .in(ExamAnswer::getAttemptId, attemptIds));
             examAttemptMapper.deleteByIds(attemptIds);
         }
-        // 学习进度/学时/收藏/错题本/课程授权/身份资料
+        // 学习进度/学时/收藏/错题本/笔记/订阅额度/课程与会员授权/身份资料
         learningProgressMapper.delete(Wrappers.lambdaQuery(LearningProgress.class)
             .eq(LearningProgress::getUserId, userId));
         studyRecordMapper.delete(Wrappers.lambdaQuery(StudyRecord.class)
@@ -157,11 +166,17 @@ public class AppAuthServiceImpl implements IAppAuthService {
             .eq(Favorite::getUserId, userId));
         wrongBookMapper.delete(Wrappers.lambdaQuery(WrongBook.class)
             .eq(WrongBook::getUserId, userId));
+        noteMapper.delete(Wrappers.lambdaQuery(Note.class)
+            .eq(Note::getUserId, userId));
+        userSubscribeMapper.delete(Wrappers.lambdaQuery(UserSubscribe.class)
+            .eq(UserSubscribe::getUserId, userId));
         courseEnrollmentMapper.delete(Wrappers.lambdaQuery(CourseEnrollment.class)
             .eq(CourseEnrollment::getUserId, userId));
+        membershipEnrollmentMapper.delete(Wrappers.lambdaQuery(MembershipEnrollment.class)
+            .eq(MembershipEnrollment::getUserId, userId));
         userProfileMapper.delete(Wrappers.lambdaQuery(UserProfile.class)
             .eq(UserProfile::getUserId, userId));
-        // 订单/支付流水/兑换核销/售后工单等交易记录按法规保留，不做删除
+        // 订单/支付流水/兑换核销/售后工单/题目纠错/消息发送日志等交易与审计记录按法规保留，不做删除
         // 账号匿名化：解除微信绑定（openid 改唯一占位，同微信号可重新注册新账号）
         user.setOpenid("deleted-" + user.getId());
         user.setUnionid(null);

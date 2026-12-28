@@ -20,6 +20,7 @@
           <el-select v-model="queryParams.status" placeholder="全部" clearable style="width: 120px">
             <el-option label="正常" value="NORMAL" />
             <el-option label="禁用" value="BANNED" />
+            <el-option label="已注销" value="DELETED" />
           </el-select>
         </el-form-item>
         <el-form-item>
@@ -80,7 +81,8 @@
         </el-table-column>
         <el-table-column label="状态" align="center" prop="status" width="85">
           <template #default="scope">
-            <el-tag :type="scope.row.status === 'NORMAL' ? 'success' : 'danger'">
+            <el-tag v-if="scope.row.status === 'DELETED'" type="info">已注销</el-tag>
+            <el-tag v-else :type="scope.row.status === 'NORMAL' ? 'success' : 'danger'">
               {{ scope.row.status === 'NORMAL' ? '正常' : '禁用' }}
             </el-tag>
           </template>
@@ -98,7 +100,7 @@
             <el-tooltip content="编辑资料" placement="top">
               <el-button v-hasPermi="['quiz:student:edit']" link type="primary" icon="Edit" @click="handleEditProfile(scope.row)"></el-button>
             </el-tooltip>
-            <el-tooltip :content="scope.row.status === 'NORMAL' ? '禁用' : '启用'" placement="top">
+            <el-tooltip v-if="scope.row.status !== 'DELETED'" :content="scope.row.status === 'NORMAL' ? '禁用' : '启用'" placement="top">
               <el-button
                 v-hasPermi="['quiz:student:edit']"
                 link
@@ -125,7 +127,8 @@
       <el-descriptions v-if="detailDialog.user" :column="2" border size="small">
         <el-descriptions-item label="昵称">{{ detailDialog.user.nickname || '—' }}</el-descriptions-item>
         <el-descriptions-item label="状态">
-          <el-tag :type="detailDialog.user.status === 'NORMAL' ? 'success' : 'danger'">
+          <el-tag v-if="detailDialog.user.status === 'DELETED'" type="info">已注销</el-tag>
+          <el-tag v-else :type="detailDialog.user.status === 'NORMAL' ? 'success' : 'danger'">
             {{ detailDialog.user.status === 'NORMAL' ? '正常' : '禁用' }}
           </el-tag>
         </el-descriptions-item>
