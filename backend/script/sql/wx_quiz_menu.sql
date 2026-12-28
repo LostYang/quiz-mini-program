@@ -62,6 +62,8 @@ insert into sys_menu values(1761500000000000075, '订单管理', 176150000000000
 insert into sys_menu values(1761500000000000076, '售后工单', 1761500000000000061, 4, 'afterSales', null, 'quiz/afterSales/index', 'N', 'Y', 'C', '0', '0', 'quiz:afterSales:list', 'message', '', '', 103, 1, sysdate(), null, null, '售后工单处理（需求 7.8 FR-AO04~05，不退款）');
 insert into sys_menu values(1761500000000000077, '工单查询', 1761500000000000076, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:afterSales:query', '#', '', '', 103, 1, sysdate(), null, null, '');
 insert into sys_menu values(1761500000000000078, '工单处理', 1761500000000000076, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:afterSales:process', '#', '', '', 103, 1, sysdate(), null, null, '技术修复/补发授权/内容更正，不退款');
+-- 电子对账单（已实现：按日汇总/当日明细/Excel 导出，需求 §8.12 FR-AO06/AO07）
+insert into sys_menu values(1761500000000000079, '电子对账单', 1761500000000000061, 5, 'reconciliation', null, 'quiz/reconciliation/index', 'N', 'Y', 'C', '0', '0', 'quiz:reconciliation:list', 'excel', '', '', 103, 1, sysdate(), null, null, '财务按日对账单下载（与虚拟支付账单核对，含微信交易号，无退款）');
 
 -- 六、兑换码
 insert into sys_menu values(1761500000000000081, '兑换码', 1761500000000000001, 5, 'redeem', null, '', 'N', 'Y', 'M', '0', '0', '', 'money', '', '', 103, 1, sysdate(), null, null, '兑换码批次与明细（需求 7.9）');
@@ -133,3 +135,7 @@ insert into sys_menu values(1761500000000000147, '模板查询', 176150000000000
 insert into sys_menu values(1761500000000000148, '模板修改', 1761500000000000102, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:msgTemplate:edit', '#', '', '', 103, 1, sysdate(), null, null, '模板 id 配置与启停');
 insert into sys_menu values(1761500000000000149, '消息发送', 1761500000000000102, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:msgSend:send', '#', '', '', 103, 1, sysdate(), null, null, '学习/考试提醒与新课上线消息下发');
 insert into sys_menu values(1761500000000000150, '发送日志查询', 1761500000000000102, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:msgSend:query', '#', '', '', 103, 1, sysdate(), null, null, '');
+--   批次⑥：电子对账单（079，列表权限由菜单本身携带）
+delete from sys_menu where menu_id between 1761500000000000151 and 1761500000000000152;
+insert into sys_menu values(1761500000000000151, '对账单查询', 1761500000000000079, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:reconciliation:query', '#', '', '', 103, 1, sysdate(), null, null, '当日对账明细分页（含微信交易号）');
+insert into sys_menu values(1761500000000000152, '对账单导出', 1761500000000000079, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:reconciliation:export', '#', '', '', 103, 1, sysdate(), null, null, '按日期范围导出对账明细 Excel');
