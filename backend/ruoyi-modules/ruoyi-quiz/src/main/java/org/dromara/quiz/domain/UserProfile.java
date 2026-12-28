@@ -49,4 +49,9 @@ public class UserProfile extends QuizEntity {
      */
     private String targetWorkType;
 
+    /**
+     * 排行榜实名上榜开关（FR-E17：0=默认匿名，1=opt-in 显示昵称）
+     */
+    private Integer rankOptIn;
+
 }

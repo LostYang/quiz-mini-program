@@ -22,6 +22,11 @@ public class AppExamReportVo implements Serializable {
     private Long attemptId;
 
     /**
+     * 考试蓝图 id（用于跳转成绩排行榜）
+     */
+    private Long blueprintId;
+
+    /**
      * 蓝图名称
      */
     private String blueprintName;

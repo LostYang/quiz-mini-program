@@ -45,6 +45,10 @@
       "style": { "navigationBarTitleText": "成绩报告" }
     },
     {
+      "path": "pages/quiz/rank",
+      "style": { "navigationBarTitleText": "成绩排行榜" }
+    },
+    {
       "path": "pages/wrong-book/index",
       "style": { "navigationBarTitleText": "错题本", "enablePullDownRefresh": true }
     },

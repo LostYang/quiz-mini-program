@@ -442,6 +442,7 @@ public class AppExamServiceImpl implements IAppExamService {
 
         AppExamReportVo vo = new AppExamReportVo();
         vo.setAttemptId(attempt.getId());
+        vo.setBlueprintId(attempt.getBlueprintId());
         vo.setBlueprintName(blueprint == null ? null : blueprint.getName());
         vo.setStatus(attempt.getStatus());
         vo.setTotalScore(attempt.getTotalScore());

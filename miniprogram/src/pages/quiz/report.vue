@@ -87,6 +87,12 @@ function backToCourse() {
   uni.navigateBack()
 }
 
+// 成绩排行榜（FR-E17）：按蓝图查看榜单（默认匿名，榜单页可实名 opt-in）
+function goRank() {
+  if (!report.value || !report.value.blueprintId) return
+  uni.navigateTo({ url: '/pages/quiz/rank?blueprintId=' + report.value.blueprintId })
+}
+
 const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
 </script>
 
@@ -122,7 +128,10 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
             <view class="stat-label">正确率</view>
           </view>
         </view>
-        <button class="share-btn" open-type="share">⇗ 分享成绩</button>
+        <view class="action-row">
+          <button class="share-btn" open-type="share">⇗ 分享成绩</button>
+          <button class="rank-btn" @tap="goRank">🏆 成绩排行榜</button>
+        </view>
       </view>
 
       <!-- 逐题解析 -->
@@ -264,14 +273,34 @@ const TYPE_NAMES = { JUDGE: '判断', SINGLE: '单选', MULTI: '多选' }
 }
 
 /* 分享成绩按钮（FR-K01，open-type=share 拉起转发，仅分享成绩摘要） */
-.share-btn {
+.action-row {
   margin-top: 30rpx;
+  display: flex;
+  gap: 20rpx;
+}
+
+.share-btn {
+  flex: 1;
   padding: 10rpx 0;
   font-size: 26rpx;
   color: #2f6bff;
   background: #e8efff;
   border-radius: 999rpx;
   line-height: 1.5;
+}
+
+.rank-btn {
+  flex: 1;
+  padding: 10rpx 0;
+  font-size: 26rpx;
+  color: #c07a1f;
+  background: #fdf3e2;
+  border-radius: 999rpx;
+  line-height: 1.5;
+}
+
+.rank-btn::after {
+  border: none;
 }
 
 .share-btn::after {

@@ -42,6 +42,7 @@ create table user_profile
     company          varchar(128) default null comment '所在单位',
     class_name       varchar(64)  default null comment '班级',
     target_work_type varchar(64)  default null comment '目标工种',
+    rank_opt_in      tinyint      not null default 0 comment '排行榜实名上榜（FR-E17）：0 默认匿名 / 1 实名显示昵称',
     deleted          tinyint      not null default 0 comment '逻辑删除：0 否 / 1 是',
     created_at       datetime    not null default current_timestamp comment '创建时间',
     updated_at       datetime    not null default current_timestamp on update current_timestamp comment '更新时间',
