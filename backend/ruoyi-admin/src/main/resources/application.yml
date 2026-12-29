@@ -395,8 +395,8 @@ spring.ai.mcp:
 quiz:
   wechat:
     # 小程序 appId / appSecret（生产环境替换为真实值并置 mock-enabled: false）
-    appid: ''
-    secret: ''
+    appid: 'wxfc1bb94f74df5eee'
+    secret: '74e675566620f374cefb179dc4dfb11c'
     # 联调模式：true 时不调用微信 code2session，openid 固定为 mock-openid-dev，
     # 便于未配置真实小程序资质时打通登录/浏览/兑换闭环
     mock-enabled: true
