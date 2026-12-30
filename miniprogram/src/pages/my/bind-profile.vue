@@ -11,6 +11,8 @@ const idCard = ref('')
 const loading = ref(true)
 const binding = ref(false)
 const submitting = ref(false)
+// 已绑身份证的重新填写模式（后端允许覆盖修正，输错场景）
+const editing = ref(false)
 
 onLoad(() => {
   load()
@@ -46,6 +48,12 @@ function syncNeedProfile(vo) {
   updateUser({ needProfile: !vo.phone || !vo.idCard })
 }
 
+// 进入身份证重新填写模式（清空输入，聚焦新号码）
+function startEditIdCard() {
+  editing.value = true
+  idCard.value = ''
+}
+
 // 绑定手机号（getPhoneNumber 授权 code 由后端换取真实号码）
 function onGetPhone(e) {
   if (binding.value) return
@@ -79,6 +87,7 @@ async function submitIdCard() {
     const bound = await apiBindIdCard({ idCard: card })
     profile.value = Object.assign({}, profile.value, { idCard: bound })
     syncNeedProfile(profile.value)
+    editing.value = false
     idCard.value = ''
     uni.showToast({ title: '身份证绑定成功', icon: 'success' })
   } catch (e) {
@@ -130,15 +139,16 @@ function done() {
     </view>
     <view class="tip">通过微信手机号授权一键绑定，不手动输入</view>
 
-    <!-- 身份证号 -->
-    <template v-if="profile && profile.idCard">
+    <!-- 身份证号：未绑或重新填写时展示输入分支，已绑展示脱敏值（后端允许覆盖修正） -->
+    <template v-if="profile && profile.idCard && !editing">
       <view class="row">
         <view class="label">身份证号</view>
         <view class="bound-box">
           <view class="bound-value">{{ idCardMasked }}</view>
+          <view class="rebind-btn" @tap="startEditIdCard">重新填写</view>
         </view>
       </view>
-      <view class="tip">已绑定；如信息有误请联系客服核实修改</view>
+      <view class="tip">已绑定；如信息有误可重新填写修正（将按校验位规则校验）</view>
     </template>
     <template v-else>
       <view class="row column">
