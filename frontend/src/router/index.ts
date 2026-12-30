@@ -65,6 +65,7 @@ export const constantRoutes: RouteRecordRaw[] = [
   {
     path: '',
     component: Layout,
+    hidden: true,
     redirect: '/index',
     children: [
       {
