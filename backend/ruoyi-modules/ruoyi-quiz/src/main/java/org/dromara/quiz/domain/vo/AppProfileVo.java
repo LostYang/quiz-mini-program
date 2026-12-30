@@ -27,4 +27,9 @@ public class AppProfileVo {
      * 绑定手机号（未绑定为 null）
      */
     private String phone;
+
+    /**
+     * 绑定身份证号（未绑定为 null，前端脱敏展示）
+     */
+    private String idCard;
 }

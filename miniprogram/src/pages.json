@@ -93,6 +93,10 @@
       "style": { "navigationBarTitleText": "编辑资料" }
     },
     {
+      "path": "pages/my/bind-profile",
+      "style": { "navigationBarTitleText": "绑定身份信息" }
+    },
+    {
       "path": "pages/my/settings",
       "style": { "navigationBarTitleText": "设置" }
     },

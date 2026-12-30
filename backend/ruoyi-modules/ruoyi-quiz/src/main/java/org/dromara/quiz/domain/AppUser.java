@@ -55,6 +55,11 @@ public class AppUser extends QuizEntity {
     private String phone;
 
     /**
+     * 身份证号（FR-A10 首登绑定提示，机构实名核验用）
+     */
+    private String idCard;
+
+    /**
      * 账号状态：NORMAL 正常 / BANNED 禁用 / DELETED 已注销（注销后账号匿名化并解除微信绑定）
      */
     private String status;

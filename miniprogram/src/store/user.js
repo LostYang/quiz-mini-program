@@ -19,7 +19,7 @@ export function isLoggedIn() {
 export async function loginByWechat() {
   const code = await wxLogin()
   const data = await apiLogin(code)
-  const profile = { userId: data.userId, nickname: data.nickname, avatar: data.avatar }
+  const profile = { userId: data.userId, nickname: data.nickname, avatar: data.avatar, needProfile: !!data.needProfile }
   setToken(data.token)
   setUser(profile)
   token.value = data.token

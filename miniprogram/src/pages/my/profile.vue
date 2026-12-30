@@ -48,6 +48,18 @@ const phoneMasked = computed(() => {
   return p.slice(0, 3) + '****' + p.slice(-4)
 })
 
+// 身份证脱敏展示：前 6 后 4
+const idCardMasked = computed(() => {
+  const c = profile.value && profile.value.idCard
+  if (!c || c.length < 10) return c || ''
+  return c.slice(0, 6) + '********' + c.slice(-4)
+})
+
+// 身份证绑定/修改跳转绑定页（FR-A10）
+function goBindProfile() {
+  uni.navigateTo({ url: '/pages/my/bind-profile' })
+}
+
 // 微信头像授权（open-type=chooseAvatar）：返回临时文件路径仅当次会话有效
 function onChooseAvatar(e) {
   if (e.detail && e.detail.avatarUrl) {
@@ -147,6 +159,17 @@ function onGetPhone(e) {
       </button>
     </view>
     <view class="tip">手机号仅用于机构核验、账号找回与客服联系，可选择不绑定</view>
+
+    <!-- 身份证号（FR-A10：与手机号同页管理，绑定/修改跳转绑定页） -->
+    <view class="row">
+      <view class="label">身份证号</view>
+      <view v-if="profile && profile.idCard" class="phone-box">
+        <view class="phone">{{ idCardMasked }}</view>
+        <view class="rebind-btn" @tap="goBindProfile">修改</view>
+      </view>
+      <view v-else class="phone-btn" @tap="goBindProfile">去绑定</view>
+    </view>
+    <view class="tip">身份证号仅用于机构实名核验，校验位校验后落库</view>
 
     <!-- 保存 -->
     <button class="save-btn" :class="{ busy: saving }" :disabled="saving" @tap="save">

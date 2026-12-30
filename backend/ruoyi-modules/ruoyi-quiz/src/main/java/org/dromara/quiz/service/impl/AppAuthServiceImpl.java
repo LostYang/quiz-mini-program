@@ -118,6 +118,8 @@ public class AppAuthServiceImpl implements IAppAuthService {
         vo.setNickname(user.getNickname());
         vo.setAvatar(user.getAvatar());
         vo.setIsNew(isNew);
+        // FR-A10：手机号或身份证号未绑定则提示补绑（含历史老账号，未补齐前每次登录继续提示）
+        vo.setNeedProfile(StrUtil.isBlank(user.getPhone()) || StrUtil.isBlank(user.getIdCard()));
         return vo;
     }
 
@@ -184,6 +186,7 @@ public class AppAuthServiceImpl implements IAppAuthService {
         user.setNickname("已注销用户");
         user.setAvatar(null);
         user.setPhone(null);
+        user.setIdCard(null);
         user.setStatus("DELETED");
         appUserMapper.updateById(user);
         // 销毁当前会话

@@ -38,4 +38,10 @@ public class AppLoginVo implements Serializable {
      * 是否本次登录新建账号（可用于前端欢迎引导）
      */
     private Boolean isNew;
+
+    /**
+     * 是否需要补绑身份信息（FR-A10）：手机号或身份证号任一未绑定为 true，
+     * 前端据此提示引导跳转绑定页
+     */
+    private Boolean needProfile;
 }

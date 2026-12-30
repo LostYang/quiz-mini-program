@@ -31,6 +31,13 @@ const avatar = computed(() => (userState.value && userState.value.avatar) || '')
 // 头像可能是后端公开桶相对路径（/minio-avatar/..），小程序端拼 BASE_URL 绝对化
 const avatarUrl = computed(() => (avatar.value ? resolveUrl(avatar.value) : ''))
 const userId = computed(() => (userState.value && userState.value.userId) || '')
+// FR-A10：手机号/身份证未绑齐时展示补绑横幅（静默登录不弹窗，改为常驻提示）
+const needProfile = computed(() => !!(userState.value && userState.value.needProfile))
+
+// 前往身份信息绑定页（FR-A10）
+function goBindProfile() {
+  uni.navigateTo({ url: '/pages/my/bind-profile' })
+}
 
 // 编辑资料（FR-J01 头像昵称 + FR-A02 手机号绑定）
 function goProfile() {
@@ -159,6 +166,16 @@ function handleLogout() {
       </view>
       <view v-if="!logged" class="login-btn" @tap.stop="goLogin">登录</view>
       <view v-else class="edit-icon" @tap.stop="goProfile">编辑 ›</view>
+    </view>
+
+    <!-- 身份信息补绑横幅（FR-A10） -->
+    <view v-if="logged && needProfile" class="bind-banner" @tap="goBindProfile">
+      <view class="bind-icon">🪪</view>
+      <view class="bind-text">
+        <view class="bind-title">请绑定手机号与身份证号</view>
+        <view class="bind-desc">用于机构实名核验，绑定后不再提醒</view>
+      </view>
+      <view class="bind-go">去绑定 ›</view>
     </view>
 
     <!-- 今日概览（登录后展示，点击进入学习统计） -->
@@ -317,6 +334,44 @@ function handleLogout() {
 .edit-icon {
   font-size: 24rpx;
   color: #a0a6b0;
+}
+
+.bind-banner {
+  margin-top: 30rpx;
+  background: #fff7e8;
+  border: 1rpx solid #ffe1b8;
+  border-radius: 20rpx;
+  padding: 26rpx 32rpx;
+  display: flex;
+  align-items: center;
+}
+
+.bind-icon {
+  font-size: 40rpx;
+  margin-right: 20rpx;
+}
+
+.bind-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.bind-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #8a5b00;
+}
+
+.bind-desc {
+  font-size: 22rpx;
+  color: #b08a45;
+  margin-top: 6rpx;
+}
+
+.bind-go {
+  font-size: 24rpx;
+  color: #c07b00;
+  flex-shrink: 0;
 }
 
 .today-card {

@@ -46,6 +46,11 @@ public class AppUserVo implements Serializable {
     private String phone;
 
     /**
+     * 身份证号（FR-A10 绑定，机构实名核验用）
+     */
+    private String idCard;
+
+    /**
      * 账号状态：NORMAL 正常 / BANNED 禁用
      */
     private String status;

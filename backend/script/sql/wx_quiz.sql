@@ -24,6 +24,7 @@ create table app_user
     nickname    varchar(64)  default null comment '微信昵称',
     avatar     varchar(500) default null comment '头像 URL',
     phone      varchar(32)  default null comment '手机号（加密存储）',
+    id_card    varchar(18)  default null comment '身份证号（FR-A10 首登绑定提示，机构实名核验用）',
     status     varchar(20)  not null default 'NORMAL' comment '账号状态：NORMAL 正常 / BANNED 禁用',
     deleted    tinyint      not null default 0 comment '逻辑删除：0 否 / 1 是',
     created_at datetime    not null default current_timestamp comment '创建时间',
@@ -31,6 +32,7 @@ create table app_user
     primary key (id),
     unique key uk_app_user_openid (openid),
     key idx_app_user_phone (phone),
+    key idx_app_user_id_card (id_card),
     key idx_app_user_created (created_at)
 ) engine = innodb comment = '小程序学员账号（微信登录）';
 

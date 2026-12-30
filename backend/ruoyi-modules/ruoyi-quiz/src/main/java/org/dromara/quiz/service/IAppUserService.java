@@ -1,5 +1,6 @@
 package org.dromara.quiz.service;
 
+import org.dromara.quiz.domain.bo.AppIdCardBindBo;
 import org.dromara.quiz.domain.bo.AppPhoneBindBo;
 import org.dromara.quiz.domain.bo.AppProfileUpdateBo;
 import org.dromara.quiz.domain.vo.AppProfileVo;
@@ -33,4 +34,11 @@ public interface IAppUserService {
      * @return 绑定后的手机号
      */
     String bindPhone(Long userId, AppPhoneBindBo bo);
+
+    /**
+     * 绑定身份证号（FR-A10）：18 位含校验位校验；已绑定允许覆盖修正（输错场景）
+     *
+     * @return 绑定后的身份证号
+     */
+    String bindIdCard(Long userId, AppIdCardBindBo bo);
 }

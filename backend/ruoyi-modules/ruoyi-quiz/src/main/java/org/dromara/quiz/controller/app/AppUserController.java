@@ -8,6 +8,7 @@ import org.dromara.common.redis.annotation.RateLimiter;
 import org.dromara.common.redis.annotation.RepeatSubmit;
 import org.dromara.common.redis.enums.LimitType;
 import org.dromara.common.web.core.BaseController;
+import org.dromara.quiz.domain.bo.AppIdCardBindBo;
 import org.dromara.quiz.domain.bo.AppPhoneBindBo;
 import org.dromara.quiz.domain.bo.AppProfileUpdateBo;
 import org.dromara.quiz.domain.vo.AppProfileVo;
@@ -85,6 +86,17 @@ public class AppUserController extends BaseController {
     @PostMapping("/phone")
     public R<String> bindPhone(@Validated @RequestBody AppPhoneBindBo bo) {
         return R.ok(appUserService.bindPhone(AppUserContext.getUserId(), bo));
+    }
+
+    /**
+     * 绑定身份证号（FR-A10）：18 位含校验位校验，已绑定可覆盖修正；
+     * 防重复提交 + IP 限流防刷
+     */
+    @RepeatSubmit
+    @RateLimiter(key = "api:user:idcard", count = 5, time = 60, limitType = LimitType.IP)
+    @PostMapping("/idcard")
+    public R<String> bindIdCard(@Validated @RequestBody AppIdCardBindBo bo) {
+        return R.ok(appUserService.bindIdCard(AppUserContext.getUserId(), bo));
     }
 
     /**

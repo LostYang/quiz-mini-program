@@ -25,6 +25,11 @@ async function handleLogin() {
   loading.value = true
   try {
     const data = await loginByWechat()
+    // FR-A10：手机号或身份证号未绑定时提示补绑（含老账号，未补齐每次登录继续提示）
+    if (data.needProfile) {
+      promptBindProfile(data)
+      return
+    }
     uni.showToast({ title: data.isNew ? '欢迎加入' : '欢迎回来', icon: 'none' })
     setTimeout(backOrHome, 600)
   } catch (e) {
@@ -32,6 +37,24 @@ async function handleLogin() {
   } finally {
     loading.value = false
   }
+}
+
+// 登录成功但身份信息未绑齐：弹窗引导跳转绑定页（可跳过）
+function promptBindProfile(data) {
+  uni.showModal({
+    title: '绑定身份信息',
+    content: '首次登录请绑定手机号与身份证号，用于机构实名核验',
+    confirmText: '去绑定',
+    cancelText: '暂不',
+    success: (res) => {
+      if (res.confirm) {
+        uni.redirectTo({ url: '/pages/my/bind-profile' })
+      } else {
+        uni.showToast({ title: data.isNew ? '欢迎加入' : '欢迎回来', icon: 'none' })
+        setTimeout(backOrHome, 600)
+      }
+    }
+  })
 }
 
 // 返回来源页；无来源（直接打开）时回首页

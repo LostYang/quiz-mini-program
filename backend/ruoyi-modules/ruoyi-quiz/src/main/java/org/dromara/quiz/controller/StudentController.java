@@ -63,6 +63,7 @@ public class StudentController extends BaseController {
         LambdaQueryWrapper<AppUser> lqw = Wrappers.lambdaQuery(AppUser.class)
             .like(StrUtil.isNotBlank(vo.getNickname()), AppUser::getNickname, vo.getNickname())
             .like(StrUtil.isNotBlank(vo.getPhone()), AppUser::getPhone, vo.getPhone())
+            .like(StrUtil.isNotBlank(vo.getIdCard()), AppUser::getIdCard, vo.getIdCard())
             .eq(StrUtil.isNotBlank(vo.getStatus()), AppUser::getStatus, vo.getStatus())
             .orderByDesc(AppUser::getId);
         Page<AppUserVo> page = appUserMapper.selectVoPage(pageQuery.build(), lqw);

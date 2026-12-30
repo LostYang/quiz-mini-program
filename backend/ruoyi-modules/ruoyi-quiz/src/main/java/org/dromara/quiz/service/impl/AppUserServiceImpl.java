@@ -2,6 +2,7 @@ package org.dromara.quiz.service.impl;
 
 import cn.hutool.core.convert.Convert;
 import cn.hutool.core.lang.Dict;
+import cn.hutool.core.util.IdcardUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -12,6 +13,7 @@ import org.dromara.common.json.utils.JsonUtils;
 import org.dromara.common.redis.utils.RedisUtils;
 import org.dromara.quiz.config.WechatProperties;
 import org.dromara.quiz.domain.AppUser;
+import org.dromara.quiz.domain.bo.AppIdCardBindBo;
 import org.dromara.quiz.domain.bo.AppPhoneBindBo;
 import org.dromara.quiz.domain.bo.AppProfileUpdateBo;
 import org.dromara.quiz.domain.vo.AppProfileVo;
@@ -87,6 +89,19 @@ public class AppUserServiceImpl implements IAppUserService {
         user.setPhone(phone);
         appUserMapper.updateById(user);
         return phone;
+    }
+
+    @Override
+    public String bindIdCard(Long userId, AppIdCardBindBo bo) {
+        AppUser user = requireUser(userId);
+        String idCard = bo.getIdCard().trim().toUpperCase();
+        // hutool IdcardUtil 含 18 位校验位算法校验（含行政区划与出生日期合法性）
+        if (!IdcardUtil.isValidCard18(idCard)) {
+            throw new ServiceException("身份证号校验失败，请核对后重填");
+        }
+        user.setIdCard(idCard);
+        appUserMapper.updateById(user);
+        return idCard;
     }
 
     /**
@@ -173,6 +188,7 @@ public class AppUserServiceImpl implements IAppUserService {
         vo.setNickname(user.getNickname());
         vo.setAvatar(user.getAvatar());
         vo.setPhone(user.getPhone());
+        vo.setIdCard(user.getIdCard());
         return vo;
     }
 }

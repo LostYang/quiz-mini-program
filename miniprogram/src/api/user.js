@@ -50,3 +50,12 @@ export function apiUploadAvatar(filePath) {
 export function apiBindPhone(code) {
   return post('/api/user/phone', { code }, true)
 }
+
+/**
+ * 绑定身份证号（FR-A10，需登录）：18 位含校验位，后端校验
+ * @param {Object} data { idCard }
+ * @returns {Promise<string>} 绑定后的身份证号
+ */
+export function apiBindIdCard(data) {
+  return post('/api/user/idcard', data, true)
+}
