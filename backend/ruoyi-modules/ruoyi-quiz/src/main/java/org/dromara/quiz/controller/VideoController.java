@@ -187,6 +187,26 @@ public class VideoController extends BaseController {
     }
 
     /**
+     * 管理端预览播放地址：外链直出；MinIO 私有桶对象返回短时签名 URL
+     */
+    @SaCheckPermission("quiz:video:list")
+    @GetMapping("/{id}/preview-url")
+    public R<String> previewUrl(@PathVariable Long id) {
+        CourseVideo video = videoMapper.selectById(id);
+        if (video == null) {
+            return R.fail("课时不存在");
+        }
+        String source = StrUtil.isNotBlank(video.getFileUrl()) ? video.getFileUrl() : video.getHlsUrl();
+        if (StrUtil.isBlank(source)) {
+            return R.fail("该课时尚未上传视频");
+        }
+        if (source.startsWith("http://") || source.startsWith("https://")) {
+            return R.ok("获取成功", source);
+        }
+        return R.ok("获取成功", videoStorageService.presignPlayUrl(source));
+    }
+
+    /**
      * 新增课时（转码状态默认 PENDING、版本默认 1、状态默认 ON）
      */
     @SaCheckPermission("quiz:video:add")

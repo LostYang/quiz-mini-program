@@ -77,8 +77,17 @@
             <el-tag v-else type="warning" size="small">未上传</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="250" fixed="right">
+        <el-table-column label="操作" width="310" fixed="right">
           <template #default="{ row }">
+            <el-button
+              v-hasPermi="['quiz:video:list']"
+              link
+              type="primary"
+              :disabled="!row.fileUrl && !row.hlsUrl"
+              @click="handlePreview(row)"
+            >
+              播放
+            </el-button>
             <el-button v-hasPermi="['quiz:video:edit']" link type="primary" @click="openForm(row)">编辑</el-button>
             <el-button v-hasPermi="['quiz:video:edit']" link :type="row.status === 'ON' ? 'warning' : 'success'" @click="toggleStatus(row)">
               {{ row.status === 'ON' ? '下架' : '上架' }}
@@ -177,6 +186,13 @@
       </template>
     </el-dialog>
 
+    <!-- 视频预览 -->
+    <el-dialog v-model="previewVisible" :title="previewTitle" width="760px" destroy-on-close @closed="previewUrl = ''">
+      <div v-loading="previewLoading" class="preview-box">
+        <video v-if="previewUrl" :src="previewUrl" controls autoplay class="preview-player"></video>
+      </div>
+    </el-dialog>
+
     <!-- 课时编辑（含 MinIO 上传） -->
     <el-dialog v-model="formVisible" :title="form.id ? '编辑课时' : '新增课时'" width="560px">
       <el-form label-width="90px">
@@ -223,7 +239,7 @@ import { listCourse } from '@/api/quiz/course';
 import type { CourseVO } from '@/api/quiz/course/types';
 import {
   addChapter, addVideo, changeVideoStatus, changeVideoTrial, delVideos,
-  listChapter, listTask, listVideo, retryTranscode, saveTask, updateVideo, uploadVideo
+  getVideoPreviewUrl, listChapter, listTask, listVideo, retryTranscode, saveTask, updateVideo, uploadVideo
 } from '@/api/quiz/video';
 import type { ChapterForm, ChapterVO, TaskForm, TaskVO, VideoForm, VideoVO } from '@/api/quiz/video/types';
 
@@ -245,6 +261,32 @@ const formVisible = ref(false);
 const saving = ref(false);
 const uploading = ref(false);
 const form = reactive<VideoForm>({ courseId: '', chapterId: '', title: '', duration: 0, fileUrl: '', freeTrial: 0, sort: 0 });
+
+// 视频预览
+const previewVisible = ref(false);
+const previewLoading = ref(false);
+const previewUrl = ref('');
+const previewTitle = ref('视频预览');
+
+async function handlePreview(row: VideoVO) {
+  previewTitle.value = row.title || '视频预览';
+  previewUrl.value = '';
+  previewVisible.value = true;
+  previewLoading.value = true;
+  try {
+    const res = await getVideoPreviewUrl(row.id);
+    if (!res.data) {
+      ElMessage.warning('该课时尚未上传视频');
+      previewVisible.value = false;
+      return;
+    }
+    previewUrl.value = res.data;
+  } catch (e) {
+    previewVisible.value = false;
+  } finally {
+    previewLoading.value = false;
+  }
+}
 
 // 章节任务点配置（FR-V10/V11）
 const taskVisible = ref(false);
@@ -555,6 +597,23 @@ async function handleDelete(row: VideoVO) {
   font-size: 12px;
   color: #909399;
   word-break: break-all;
+}
+
+.preview-box {
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.preview-player {
+  width: 100%;
+  max-height: 480px;
+  display: block;
+  background: #000;
 }
 
 .upload-box {

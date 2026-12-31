@@ -60,6 +60,13 @@ export function changeVideoTrial(id: string | number, flag: 0 | 1) {
 }
 
 /**
+ * 管理端预览播放地址（外链直出，MinIO 私有桶返回短时签名 URL）
+ */
+export function getVideoPreviewUrl(id: string | number): AxiosPromise<string> {
+  return request({ url: `/quiz/video/${id}/preview-url`, method: 'get' });
+}
+
+/**
  * 重试转码（FR-AV13）：失败课时不需重传视频，重新入队转码
  */
 export function retryTranscode(id: string | number) {

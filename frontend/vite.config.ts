@@ -34,6 +34,12 @@ export default defineConfig(({ mode, command }) => {
           changeOrigin: true,
           ws: true,
           rewrite: path => path.replace(new RegExp('^' + env.VITE_APP_BASE_API), '')
+        },
+        // 视频预览：后端返回的 MinIO 签名地址为 /minio-video/...，同源代理转发到公共 MinIO
+        '/minio-video': {
+          target: 'http://192.168.10.126:9000',
+          changeOrigin: true,
+          rewrite: path => path.replace(/^\/minio-video/, '')
         }
       }
     },
