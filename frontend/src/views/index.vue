@@ -2,16 +2,14 @@
   <div class="home">
     <section class="hero-panel">
       <div class="hero-copy">
-        <h1>RuoYi-Vue-Plus 控制台</h1>
+        <h1>刷题平台管理控制台</h1>
         <p>
-          企业级后台管理系统 重写 RuoYi-Vue 所有功能 集成 Sa-Token、Mybatis-Plus、WarmFlow、SpringDoc、Hutool、OSS
-          等组件
+          面向职业技能与安全生产培训机构的付费课程与刷题运营平台，覆盖题库、试题、学员、课程、订单、兑换码、考试记录等全流程管理，配套微信小程序学员端。
         </p>
         <div class="hero-actions">
-          <el-button type="primary" @click="goTarget('https://gitee.com/dromara/RuoYi-Vue-Plus')">查看源码</el-button>
-          <el-button plain @click="goTarget('https://plus-doc.dromara.org/#/ruoyi-vue-plus/changlog')">
-            更新日志
-          </el-button>
+          <el-button type="primary" @click="goTarget('/quiz/dashboard')">运营看板</el-button>
+          <el-button plain @click="goTarget('/quiz/questionBank')">题库管理</el-button>
+          <el-button plain @click="goTarget('/quiz/question')">试题管理</el-button>
         </div>
       </div>
     </section>
@@ -20,7 +18,7 @@
       <section class="section-card">
         <div class="section-head">
           <div>
-            <h2>项目矩阵</h2>
+            <h2>业务模块</h2>
           </div>
         </div>
         <div class="product-list">
@@ -39,7 +37,6 @@
               <el-button type="primary" plain @click="goTarget(product.primaryUrl)">
                 {{ product.primaryLabel }}
               </el-button>
-              <el-button plain @click="goTarget(product.secondaryUrl)">{{ product.secondaryLabel }}</el-button>
             </div>
           </article>
         </div>
@@ -48,7 +45,7 @@
       <section class="section-card capability-card">
         <div class="section-head">
           <div>
-            <h2>能力地图</h2>
+            <h2>平台能力</h2>
           </div>
         </div>
         <div class="capability-groups">
@@ -65,46 +62,58 @@
 </template>
 
 <script setup name="Index" lang="ts">
+import { useRouter } from 'vue-router';
+
+const router = useRouter();
+
 const products = [
   {
-    name: 'RuoYi-Vue-Plus',
-    version: 'v6.1.0',
-    summary: '面向分布式集群场景的后台管理系统，保持现有业务接口与权限逻辑，适合先完成前端壳升级。',
-    tags: ['Vue 3', 'Element Plus', 'Spring Boot', 'Sa-Token'],
-    primaryLabel: '访问 GitHub',
-    primaryUrl: 'https://github.com/dromara/RuoYi-Vue-Plus',
-    secondaryLabel: '查看更新日志',
-    secondaryUrl: 'https://plus-doc.dromara.org/#/ruoyi-vue-plus/changlog'
+    name: '题库与试题',
+    version: '核心',
+    summary: '按科目维护题库，支持单选、多选、判断等题型，Excel 批量导入试题与解析。',
+    tags: ['题库管理', '试题管理', '批量导入'],
+    primaryLabel: '进入试题管理',
+    primaryUrl: '/quiz/question'
   },
   {
-    name: 'RuoYi-Cloud-Plus',
-    version: 'v6.1.0',
-    summary: '微服务通用权限管理系统，适合更复杂的服务治理场景，也可以沿用同样的前端升级思路。',
-    tags: ['Spring Cloud', 'Gateway', 'Nacos', 'Dubbo'],
-    primaryLabel: '访问 GitHub',
-    primaryUrl: 'https://github.com/dromara/RuoYi-Cloud-Plus',
-    secondaryLabel: '查看更新日志',
-    secondaryUrl: 'https://plus-doc.dromara.org/#/ruoyi-cloud-plus/changlog'
+    name: '学员与课程',
+    version: '运营',
+    summary: '管理学员信息、报名与培训项目，维护付费课程与视频资源，支撑机构招生与教学。',
+    tags: ['学员管理', '课程管理', '报名管理'],
+    primaryLabel: '进入课程管理',
+    primaryUrl: '/quiz/course'
+  },
+  {
+    name: '订单与兑换码',
+    version: '交易',
+    summary: '付费课程订单、兑换码生成与核销、对账与售后处理，金额统一以分为单位。',
+    tags: ['订单管理', '兑换码', '对账售后'],
+    primaryLabel: '进入订单管理',
+    primaryUrl: '/quiz/order'
   }
 ];
 
 const capabilityGroups = [
   {
-    title: '后端基建',
-    items: ['Spring Boot / Spring Cloud', 'Sa-Token 认证与权限', 'MySQL / Redis', '代码生成器']
+    title: '刷题与考试',
+    items: ['章节练习与模拟考试', '考试蓝图与组卷', '考试记录与成绩查询']
   },
   {
-    title: '平台能力',
-    items: ['动态菜单与按钮权限', '监控、日志、在线用户', '任务调度与工作流', '文件存储与多云适配']
+    title: '平台运营',
+    items: ['运营看板与数据统计', '消息模板与反馈处理', '售后与工单管理']
   },
   {
-    title: '前端方向',
-    items: ['UI 卡片化', '主题与布局统一', '通用页面容器规范化', '企业化布局']
+    title: '系统支撑',
+    items: ['动态菜单与按钮权限', '监控、日志与在线用户', '字典、参数与文件存储']
   }
 ];
 
 const goTarget = (url: string) => {
-  window.open(url, '__blank');
+  if (url.startsWith('http')) {
+    window.open(url, '__blank');
+  } else {
+    router.push(url);
+  }
 };
 </script>
 
@@ -154,50 +163,11 @@ const goTarget = (url: string) => {
   }
 }
 
-.hero-badge {
-  display: inline-flex;
-  width: fit-content;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(53, 109, 255, 0.12);
-  color: var(--app-accent-strong);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 8px;
-}
-
-.hero-stats {
-  display: grid;
-  gap: 12px;
-}
-
-.stat-card {
-  padding: 18px 20px;
-  border-radius: 22px;
-  background: var(--app-elevated-soft-bg);
-  border: 1px solid var(--app-surface-border);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-
-  strong {
-    color: var(--app-text-title);
-    font-size: 24px;
-    letter-spacing: -0.03em;
-  }
-
-  span {
-    color: var(--app-text-muted);
-    font-size: 13px;
-  }
 }
 
 .content-grid {
@@ -222,14 +192,6 @@ const goTarget = (url: string) => {
     font-size: 26px;
     letter-spacing: -0.03em;
   }
-}
-
-.section-kicker {
-  color: var(--app-text-muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .product-list,

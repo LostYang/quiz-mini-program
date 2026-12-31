@@ -2,12 +2,12 @@
   <div class="register">
     <div class="register-shell">
       <section class="register-brand">
-        <span class="brand-pill">Plus UI Workspace</span>
-        <h1 class="brand-title">企业级后台管理系统</h1>
+        <span class="brand-pill">刷题平台 · 运营工作台</span>
+        <h1 class="brand-title">刷题平台管理系统</h1>
         <p class="brand-desc">
-          真正面向企业级的应用框架 组件化 模块化 轻耦合 高扩展 针对企业痛点 业界一流技术栈
+          面向职业技能与安全生产培训机构的付费课程与刷题运营平台
           <br />
-          重写 RuoYi-Vue 所有功能 集成 Sa-Token、Mybatis-Plus、WarmFlow、SpringDoc、Hutool、OSS 定期同步。
+          覆盖题库、试题、学员、课程、订单、兑换码与考试记录的全流程管理，配套微信小程序学员端。
         </p>
         <div class="brand-highlights">
           <span v-for="item in highlights" :key="item" class="highlight-chip">{{ item }}</span>
@@ -23,9 +23,9 @@
       <el-form ref="registerRef" :model="registerForm" :rules="registerRules" class="register-form">
         <div class="title-box">
           <div>
-            <p class="eyebrow">Workspace Register</p>
+            <p class="eyebrow">刷题平台</p>
             <h3 class="title">{{ title }}</h3>
-            <p class="subtitle">创建新的业务工作台账号，接入当前系统权限与登录体系。</p>
+            <p class="subtitle">创建新的运营工作台账号，接入当前系统权限与登录体系。</p>
           </div>
           <lang-select />
         </div>
@@ -101,7 +101,7 @@
     </div>
 
     <div class="el-register-footer">
-      <span>Copyright © 2018-{{ currentYear }} 疯狂的狮子Li All Rights Reserved.</span>
+      <span>Copyright © {{ currentYear }} 刷题平台 All Rights Reserved.</span>
     </div>
   </div>
 </template>
@@ -115,11 +115,11 @@ import { RegisterForm } from '@/api/types';
 const title = import.meta.env.VITE_APP_TITLE;
 const currentYear = new Date().getFullYear();
 const quickStats = [
-  { label: '细粒度权限管理', value: '动态权限控制' },
-  { label: '主流技术栈', value: '全栈技术集成' },
-  { label: 'UI样式', value: '卡片式' }
+  { label: '题库与试题', value: '全流程管理' },
+  { label: '运营数据', value: '看板统计' },
+  { label: '学员端', value: '微信小程序' }
 ];
-const highlights = ['技术栈全面升级', '动态菜单', '多主题布局', '深浅色主题'];
+const highlights = ['题库管理', '付费课程', '兑换码核销', '考试记录'];
 const router = useRouter();
 
 const { t } = useI18n();
