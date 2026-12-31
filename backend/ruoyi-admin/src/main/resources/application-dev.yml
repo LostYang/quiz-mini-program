@@ -327,6 +327,9 @@ justauth:
 
 --- # 刷题平台本地联调配置（本地未装 MinIO/ffmpeg，复用 192.168.10.126 上的 MinIO）
 quiz:
+  wechat:
+    # 关闭联调 mock：小程序微信登录走真实 jscode2session（需用微信开发者工具真机/模拟器调试）
+    mock-enabled: false
   minio:
     endpoint: http://192.168.10.126:9000
     access-key: minioadmin
