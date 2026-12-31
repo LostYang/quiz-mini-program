@@ -20,6 +20,8 @@ create table app_user
     id          bigint       not null comment '主键',
     openid      varchar(64)  not null comment '微信 openid',
     unionid     varchar(64)  default null comment '微信 unionid',
+    username    varchar(30)  default null comment '登录用户名（FR-A11/A12 账密登录；微信登录账号为空；全局唯一）',
+    password_hash varchar(100) default null comment '登录密码哈希（BCrypt；微信登录账号为空）',
     session_key varchar(128) default null comment '微信 session_key（最近一次登录刷新，虚拟支付用户态签名用）',
     nickname    varchar(64)  default null comment '微信昵称',
     avatar     varchar(500) default null comment '头像 URL',
@@ -31,6 +33,7 @@ create table app_user
     updated_at datetime    not null default current_timestamp on update current_timestamp comment '更新时间',
     primary key (id),
     unique key uk_app_user_openid (openid),
+    unique key uk_app_user_username (username),
     key idx_app_user_phone (phone),
     key idx_app_user_id_card (id_card),
     key idx_app_user_created (created_at)

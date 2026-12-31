@@ -1,6 +1,6 @@
 // 学员登录态（模块级单例，跨页面共享）
 import { ref } from 'vue'
-import { apiLogin, apiLogout, wxLogin } from '@/api/auth'
+import { apiLogin, apiLogout, apiPasswordLogin, apiRegister, wxLogin } from '@/api/auth'
 import { getToken, setToken, getUser, setUser, clearLogin } from '@/utils/auth'
 
 const token = ref(getToken())
@@ -19,12 +19,35 @@ export function isLoggedIn() {
 export async function loginByWechat() {
   const code = await wxLogin()
   const data = await apiLogin(code)
+  applyLoginData(data)
+  return data
+}
+
+/**
+ * 账密登录（FR-A12）：用户名+密码换学员会话
+ */
+export async function loginByPassword(username, password) {
+  const data = await apiPasswordLogin({ username, password })
+  applyLoginData(data)
+  return data
+}
+
+/**
+ * 账密注册（FR-A11）：五项必填，注册成功即登录
+ */
+export async function registerAccount(form) {
+  const data = await apiRegister(form)
+  applyLoginData(data)
+  return data
+}
+
+// 保存登录结果到本地与内存响应式状态
+function applyLoginData(data) {
   const profile = { userId: data.userId, nickname: data.nickname, avatar: data.avatar, needProfile: !!data.needProfile }
   setToken(data.token)
   setUser(profile)
   token.value = data.token
   user.value = profile
-  return data
 }
 
 /**

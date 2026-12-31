@@ -139,3 +139,7 @@ insert into sys_menu values(1761500000000000150, '发送日志查询', 176150000
 delete from sys_menu where menu_id between 1761500000000000151 and 1761500000000000152;
 insert into sys_menu values(1761500000000000151, '对账单查询', 1761500000000000079, 1, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:reconciliation:query', '#', '', '', 103, 1, sysdate(), null, null, '当日对账明细分页（含微信交易号）');
 insert into sys_menu values(1761500000000000152, '对账单导出', 1761500000000000079, 2, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:reconciliation:export', '#', '', '', 103, 1, sysdate(), null, null, '按日期范围导出对账明细 Excel');
+--   批次⑦：学员账密账号（FR-A13/AU10，挂在学员管理 071 下）
+delete from sys_menu where menu_id between 1761500000000000153 and 1761500000000000154;
+insert into sys_menu values(1761500000000000153, '新建学员账号', 1761500000000000071, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:student:add', '#', '', '', 103, 1, sysdate(), null, null, '后台创建账密学员账号（FR-A13），学员免注册直接登录');
+insert into sys_menu values(1761500000000000154, '重置学员密码', 1761500000000000071, 4, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:student:resetPwd', '#', '', '', 103, 1, sysdate(), null, null, '重置账密学员登录密码，新密码一次性返回');

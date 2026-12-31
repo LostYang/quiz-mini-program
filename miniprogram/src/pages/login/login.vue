@@ -1,10 +1,14 @@
 <script setup>
-// 登录页：wx.login code 换学员会话 token
+// 登录页：微信一键登录（wx.login code 换会话）/ 账号密码登录（FR-A12），注册入口跳注册页（FR-A11）
 import { ref } from 'vue'
-import { loginByWechat } from '@/store/user'
+import { loginByPassword, loginByWechat } from '@/store/user'
 
 const loading = ref(false)
 const agreeChecked = ref(false)
+// 登录方式：wechat 微信一键 / account 账号密码（FR-A12；H5 联调也可用）
+const mode = ref('wechat')
+const username = ref('')
+const password = ref('')
 
 // 未勾选协议禁止登录（需求 FR-A03）
 function ensureAgreed() {
@@ -19,21 +23,60 @@ function goAgreement(type) {
   uni.navigateTo({ url: `/pages/agreement/detail?type=${type}` })
 }
 
+function switchMode(target) {
+  if (loading.value) return
+  mode.value = target
+}
+
+function goRegister() {
+  uni.navigateTo({ url: '/pages/login/register' })
+}
+
+// 登录成功统一收口：未绑齐身份信息引导补绑（FR-A10）
+function afterLogin(data) {
+  if (data.needProfile) {
+    promptBindProfile(data)
+    return
+  }
+  uni.showToast({ title: data.isNew ? '欢迎加入' : '欢迎回来', icon: 'none' })
+  setTimeout(backOrHome, 600)
+}
+
 async function handleLogin() {
   if (loading.value) return
   if (!ensureAgreed()) return
+  if (mode.value === 'account') {
+    await handlePasswordLogin()
+    return
+  }
   loading.value = true
   try {
     const data = await loginByWechat()
-    // FR-A10：手机号或身份证号未绑定时提示补绑（含老账号，未补齐每次登录继续提示）
-    if (data.needProfile) {
-      promptBindProfile(data)
-      return
-    }
-    uni.showToast({ title: data.isNew ? '欢迎加入' : '欢迎回来', icon: 'none' })
-    setTimeout(backOrHome, 600)
+    afterLogin(data)
   } catch (e) {
     // 失败原因已在请求层 toast（网络异常/微信登录失败等）
+  } finally {
+    loading.value = false
+  }
+}
+
+async function handlePasswordLogin() {
+  const name = (username.value || '').trim()
+  const pwd = password.value || ''
+  if (!name) {
+    uni.showToast({ title: '请填写用户名', icon: 'none' })
+    return
+  }
+  if (!pwd) {
+    uni.showToast({ title: '请填写密码', icon: 'none' })
+    return
+  }
+  loading.value = true
+  try {
+    const data = await loginByPassword(name, pwd)
+    afterLogin(data)
+  } catch (e) {
+    // 失败已在请求层 toast（用户名或密码错误/锁定提示）
   } finally {
     loading.value = false
   }
@@ -77,17 +120,53 @@ function backOrHome() {
       <view class="brand-slogan">安全培训 · 视频课时 · 刷题备考</view>
     </view>
 
-    <!-- 能力说明 -->
-    <view class="features">
-      <view class="feature">📺 视频课时随时学习，支持试看</view>
-      <view class="feature">📝 课程配套题库，高效刷题备考</view>
-      <view class="feature">🎟️ 输入机构兑换码，一键开通课程</view>
+    <!-- 登录方式切换 -->
+    <view class="mode-tabs">
+      <view class="mode-tab" :class="{ active: mode === 'wechat' }" @tap="switchMode('wechat')">微信登录</view>
+      <view class="mode-tab" :class="{ active: mode === 'account' }" @tap="switchMode('account')">账号登录</view>
     </view>
 
-    <!-- 登录按钮 -->
-    <button class="login-btn" :loading="loading" :disabled="loading" @tap="handleLogin">
-      微信一键登录
-    </button>
+    <!-- 账号密码表单 -->
+    <view v-if="mode === 'account'" class="form">
+      <view class="form-item">
+        <input
+          v-model="username"
+          class="form-input"
+          placeholder="用户名"
+          :maxlength="30"
+          placeholder-class="placeholder"
+        />
+      </view>
+      <view class="form-item">
+        <input
+          v-model="password"
+          class="form-input"
+          password
+          placeholder="密码"
+          :maxlength="30"
+          placeholder-class="placeholder"
+        />
+      </view>
+      <button class="login-btn account-btn" :loading="loading" :disabled="loading" @tap="handleLogin">
+        {{ loading ? '登录中…' : '登录' }}
+      </button>
+      <view class="register-entry">
+        <text class="register-tip">还没有账号？</text>
+        <text class="register-link" @tap="goRegister">立即注册</text>
+      </view>
+    </view>
+
+    <!-- 微信一键登录 -->
+    <view v-else class="wechat-zone">
+      <view class="features">
+        <view class="feature">📺 视频课时随时学习，支持试看</view>
+        <view class="feature">📝 课程配套题库，高效刷题备考</view>
+        <view class="feature">🎟️ 输入机构兑换码，一键开通课程</view>
+      </view>
+      <button class="login-btn" :loading="loading" :disabled="loading" @tap="handleLogin">
+        微信一键登录
+      </button>
+    </view>
 
     <view class="privacy">
       <view class="agree-checkbox" :class="{ checked: agreeChecked }" @tap="agreeChecked = !agreeChecked">
@@ -105,7 +184,7 @@ function backOrHome() {
 
 <style scoped>
 .page {
-  padding: 120rpx 60rpx 60rpx;
+  padding: 100rpx 60rpx 60rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -146,9 +225,70 @@ function backOrHome() {
   margin-top: 12rpx;
 }
 
+.mode-tabs {
+  display: flex;
+  margin-top: 70rpx;
+  border-bottom: 1rpx solid #f0f1f4;
+  width: 100%;
+}
+
+.mode-tab {
+  flex: 1;
+  text-align: center;
+  font-size: 30rpx;
+  color: #7a8290;
+  padding-bottom: 20rpx;
+}
+
+.mode-tab.active {
+  color: #2f6bff;
+  font-weight: 700;
+  border-bottom: 4rpx solid #2f6bff;
+}
+
+.form {
+  width: 100%;
+  margin-top: 50rpx;
+}
+
+.form-item {
+  background: #f5f6f8;
+  border-radius: 14rpx;
+  padding: 6rpx 26rpx;
+  margin-bottom: 26rpx;
+}
+
+.form-input {
+  font-size: 30rpx;
+  height: 88rpx;
+}
+
+.placeholder {
+  color: #b3b8c2;
+}
+
+.register-entry {
+  margin-top: 30rpx;
+  text-align: center;
+  font-size: 26rpx;
+}
+
+.register-tip {
+  color: #7a8290;
+}
+
+.register-link {
+  color: #2f6bff;
+}
+
+.wechat-zone {
+  width: 100%;
+  margin-top: 60rpx;
+}
+
 .features {
   width: 100%;
-  margin-top: 80rpx;
+  margin-bottom: 60rpx;
 }
 
 .feature {
@@ -159,11 +299,16 @@ function backOrHome() {
 
 .login-btn {
   width: 100%;
-  margin-top: 80rpx;
+  margin-top: 20rpx;
   background: #07c160;
   color: #ffffff;
   font-size: 32rpx;
   border-radius: 999rpx;
+}
+
+.login-btn.account-btn {
+  margin-top: 0;
+  background: #2f6bff;
 }
 
 .login-btn[disabled] {
@@ -171,7 +316,7 @@ function backOrHome() {
 }
 
 .privacy {
-  margin-top: 30rpx;
+  margin-top: 40rpx;
   display: flex;
   align-items: flex-start;
   justify-content: center;

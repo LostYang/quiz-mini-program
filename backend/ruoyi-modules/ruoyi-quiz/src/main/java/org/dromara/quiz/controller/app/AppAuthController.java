@@ -7,6 +7,8 @@ import org.dromara.common.redis.annotation.RepeatSubmit;
 import org.dromara.common.redis.enums.LimitType;
 import org.dromara.common.web.core.BaseController;
 import org.dromara.quiz.domain.bo.AppLoginBo;
+import org.dromara.quiz.domain.bo.AppPasswordLoginBo;
+import org.dromara.quiz.domain.bo.AppRegisterBo;
 import org.dromara.quiz.domain.vo.AppLoginVo;
 import org.dromara.quiz.service.IAppAuthService;
 import org.springframework.validation.annotation.Validated;
@@ -38,6 +40,25 @@ public class AppAuthController extends BaseController {
     @PostMapping("/login")
     public R<AppLoginVo> login(@Validated @RequestBody AppLoginBo bo) {
         return R.ok(appAuthService.login(bo));
+    }
+
+    /**
+     * 账密注册（FR-A11）：用户名/密码/姓名/身份证/手机号五项必填，注册成功即登录
+     */
+    @RepeatSubmit
+    @RateLimiter(key = "api:auth:register", count = 5, time = 60, limitType = LimitType.IP)
+    @PostMapping("/register")
+    public R<AppLoginVo> register(@Validated @RequestBody AppRegisterBo bo) {
+        return R.ok(appAuthService.register(bo));
+    }
+
+    /**
+     * 账密登录（FR-A12）：用户名+密码；连续失败 5 次锁定 15 分钟
+     */
+    @RateLimiter(key = "api:auth:pwd-login", count = 20, time = 60, limitType = LimitType.IP)
+    @PostMapping("/login-password")
+    public R<AppLoginVo> passwordLogin(@Validated @RequestBody AppPasswordLoginBo bo) {
+        return R.ok(appAuthService.passwordLogin(bo));
     }
 
     /**

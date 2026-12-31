@@ -36,6 +36,11 @@ public class AppUserVo implements Serializable {
     private String nickname;
 
     /**
+     * 登录用户名（账密账号；微信登录账号为空）
+     */
+    private String username;
+
+    /**
      * 头像 URL
      */
     private String avatar;

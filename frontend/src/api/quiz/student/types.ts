@@ -4,9 +4,13 @@ export interface AppUserVO extends BaseEntity {
   /** 微信 openid */
   openid?: string;
   nickname?: string;
+  /** 登录用户名（账密账号；微信登录账号为空） */
+  username?: string;
   avatar?: string;
   /** 手机号 */
   phone?: string;
+  /** 身份证号（脱敏展示） */
+  idCard?: string;
   /** NORMAL 正常 / BANNED 禁用 */
   status: string;
   createdAt: string;
@@ -19,8 +23,18 @@ export interface AppUserVO extends BaseEntity {
 
 export interface StudentQuery extends PageQuery {
   nickname?: string;
+  username?: string;
   phone?: string;
   status?: string;
+}
+
+/** 新建学员账密账号表单（FR-A13：五项必填，密码可留空自动生成） */
+export interface StudentAccountCreateForm {
+  username: string;
+  password?: string;
+  realName: string;
+  idCard: string;
+  phone: string;
 }
 
 /** 学员扩展资料表单（user_profile，按学员 upsert） */

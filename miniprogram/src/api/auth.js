@@ -37,6 +37,24 @@ export function apiLogin(code) {
 }
 
 /**
+ * 账密注册（FR-A11）：五项必填，注册成功即登录
+ * @param {Object} data { username, password, realName, idCard, phone }
+ * @returns {Promise<Object>} AppLoginVo
+ */
+export function apiRegister(data) {
+  return post('/api/auth/register', data)
+}
+
+/**
+ * 账密登录（FR-A12）：用户名+密码
+ * @param {Object} data { username, password }
+ * @returns {Promise<Object>} AppLoginVo
+ */
+export function apiPasswordLogin(data) {
+  return post('/api/auth/login-password', data)
+}
+
+/**
  * 退出登录（销毁当前会话）
  */
 export function apiLogout() {

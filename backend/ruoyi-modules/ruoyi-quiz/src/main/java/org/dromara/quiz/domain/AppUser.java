@@ -35,6 +35,16 @@ public class AppUser extends QuizEntity {
     private String unionid;
 
     /**
+     * 登录用户名（FR-A11/A12 账密登录；微信登录账号为空；全局唯一）
+     */
+    private String username;
+
+    /**
+     * 登录密码哈希（BCrypt；微信登录账号为空；明文不落库不记日志）
+     */
+    private String passwordHash;
+
+    /**
      * 微信 session_key（最近一次登录刷新，用于虚拟支付用户态签名；过期需重新登录）
      */
     private String sessionKey;

@@ -13,6 +13,9 @@
         <el-form-item label="昵称" prop="nickname">
           <el-input v-model="queryParams.nickname" placeholder="请输入学员昵称" clearable @keyup.enter="handleQuery" />
         </el-form-item>
+        <el-form-item label="用户名" prop="username">
+          <el-input v-model="queryParams.username" placeholder="账密账号用户名" clearable style="width: 170px" @keyup.enter="handleQuery" />
+        </el-form-item>
         <el-form-item label="手机号" prop="phone">
           <el-input v-model="queryParams.phone" placeholder="请输入手机号" clearable style="width: 170px" @keyup.enter="handleQuery" />
         </el-form-item>
@@ -39,6 +42,7 @@
             <p>共 {{ total }} 名学员。支持资料维护、课程授权查看与账号禁用/启用。</p>
           </div>
           <div class="toolbar-actions">
+            <el-button v-hasPermi="['quiz:student:add']" type="primary" plain icon="Plus" @click="handleCreateAccount">新建学员账号</el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
@@ -57,6 +61,12 @@
         <el-table-column label="手机号" align="center" prop="phone" width="130">
           <template #default="scope">
             <span>{{ scope.row.phone || '—' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="用户名" align="center" prop="username" width="130">
+          <template #default="scope">
+            <el-tag v-if="scope.row.username" type="primary" effect="plain">{{ scope.row.username }}</el-tag>
+            <span v-else>微信登录</span>
           </template>
         </el-table-column>
         <el-table-column label="真实姓名" align="center" prop="realName" width="100">
@@ -92,13 +102,16 @@
             <span>{{ parseTime(scope.row.createdAt, '{y}-{m}-{d} {h}:{i}') || '—' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="160" class-name="small-padding fixed-width">
+        <el-table-column label="操作" align="center" width="200" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-tooltip content="详情" placement="top">
               <el-button v-hasPermi="['quiz:student:query']" link type="primary" icon="View" @click="handleDetail(scope.row)"></el-button>
             </el-tooltip>
             <el-tooltip content="编辑资料" placement="top">
               <el-button v-hasPermi="['quiz:student:edit']" link type="primary" icon="Edit" @click="handleEditProfile(scope.row)"></el-button>
+            </el-tooltip>
+            <el-tooltip v-if="scope.row.username" content="重置登录密码" placement="top">
+              <el-button v-hasPermi="['quiz:student:resetPwd']" link type="warning" icon="Key" @click="handleResetPassword(scope.row)"></el-button>
             </el-tooltip>
             <el-tooltip v-if="scope.row.status !== 'DELETED'" :content="scope.row.status === 'NORMAL' ? '禁用' : '启用'" placement="top">
               <el-button
@@ -169,9 +182,42 @@
       <el-empty v-else description="暂无课程授权" :image-size="80" />
     </el-dialog>
 
+    <!-- 新建学员账密账号对话框（FR-A13） -->
+    <el-dialog v-model="accountDialog.visible" title="新建学员账号" width="540px" append-to-body destroy-on-close>
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="创建成功即完成身份绑定，学员凭用户名与初始密码直接登录小程序，无需注册"
+        style="margin-bottom: 16px"
+      />
+      <el-form ref="accountFormRef" :model="accountForm" :rules="accountRules" label-width="90px">
+        <el-form-item label="用户名" prop="username">
+          <el-input v-model="accountForm.username" maxlength="30" placeholder="6-30 位字母、数字或下划线" />
+        </el-form-item>
+        <el-form-item label="初始密码" prop="password">
+          <el-input v-model="accountForm.password" maxlength="30" placeholder="留空则自动生成随机密码" clearable />
+        </el-form-item>
+        <el-form-item label="姓名" prop="realName">
+          <el-input v-model="accountForm.realName" maxlength="64" placeholder="真实姓名（机构核验用）" />
+        </el-form-item>
+        <el-form-item label="身份证号" prop="idCard">
+          <el-input v-model="accountForm.idCard" maxlength="18" placeholder="18 位身份证号" />
+        </el-form-item>
+        <el-form-item label="手机号" prop="phone">
+          <el-input v-model="accountForm.phone" maxlength="11" placeholder="11 位手机号" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button type="primary" :loading="accountDialog.loading" @click="submitAccount">创 建</el-button>
+          <el-button @click="accountDialog.visible = false">取 消</el-button>
+        </div>
+      </template>
+    </el-dialog>
+
     <!-- 学员资料编辑对话框 -->
-    <el-dialog v-model="profileDialog.visible" title="学员资料维护" width="520px" append-to-body destroy-on-close>
-      <el-form ref="profileFormRef" :model="profileForm" label-width="90px">
+    <el-dialog v-model="profileDialog.visible" title="学员资料维护" width="520px" append-to-body destroy-on-close>      <el-form ref="profileFormRef" :model="profileForm" label-width="90px">
         <el-form-item label="真实姓名" prop="realName">
           <el-input v-model="profileForm.realName" maxlength="64" placeholder="请输入真实姓名" />
         </el-form-item>
@@ -196,8 +242,8 @@
 </template>
 
 <script setup name="QuizStudent" lang="ts">
-import { changeStudentStatus, getStudent, listStudent, listStudentEnrollments, updateStudentProfile } from '@/api/quiz/student';
-import type { AppUserVO, EnrollmentVO, StudentProfileForm, StudentQuery } from '@/api/quiz/student/types';
+import { changeStudentStatus, createStudentAccount, getStudent, listStudent, listStudentEnrollments, resetStudentPassword, updateStudentProfile } from '@/api/quiz/student';
+import type { AppUserVO, EnrollmentVO, StudentAccountCreateForm, StudentProfileForm, StudentQuery } from '@/api/quiz/student/types';
 import { enrollmentSourceLabel } from '@/api/quiz/student/types';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
@@ -215,6 +261,7 @@ const queryParams = ref<StudentQuery>({
   pageNum: 1,
   pageSize: 10,
   nickname: undefined,
+  username: undefined,
   phone: undefined,
   status: undefined
 });
@@ -302,6 +349,64 @@ const handleToggleStatus = async (row: AppUserVO) => {
   await changeStudentStatus(row.id, next);
   modal.msgSuccess(`${action}成功`);
   await getList();
+};
+
+/** 新建学员账密账号（FR-A13）：五项录入，密码留空自动生成，明文初始密码一次性返回 */
+const accountDialog = reactive<{ visible: boolean; loading: boolean }>({ visible: false, loading: false });
+const accountFormRef = ref<ElFormInstance>();
+const accountRules = {
+  username: [
+    { required: true, message: '请填写用户名', trigger: 'blur' },
+    { pattern: /^[A-Za-z0-9_]{6,30}$/, message: '6-30 位字母、数字或下划线', trigger: 'blur' }
+  ],
+  password: [{ pattern: /^(?=.*[A-Za-z])(?=.*\d).{8,30}$/, message: '8-30 位且同时包含字母与数字（留空自动生成）', trigger: 'blur' }],
+  realName: [{ required: true, message: '请填写姓名', trigger: 'blur' }],
+  idCard: [
+    { required: true, message: '请填写身份证号', trigger: 'blur' },
+    { pattern: /^\d{17}[\dXx]$/, message: '18 位身份证号（校验位服务端校验）', trigger: 'blur' }
+  ],
+  phone: [
+    { required: true, message: '请填写手机号', trigger: 'blur' },
+    { pattern: /^1\d{10}$/, message: '手机号格式不正确', trigger: 'blur' }
+  ]
+};
+const initAccountForm: StudentAccountCreateForm = {
+  username: '',
+  password: undefined,
+  realName: '',
+  idCard: '',
+  phone: ''
+};
+const accountForm = reactive<StudentAccountCreateForm>({ ...initAccountForm });
+const handleCreateAccount = () => {
+  Object.assign(accountForm, { ...initAccountForm });
+  accountDialog.visible = true;
+};
+const submitAccount = async () => {
+  await accountFormRef.value?.validate();
+  accountDialog.loading = true;
+  try {
+    const res = await createStudentAccount({
+      username: accountForm.username.trim(),
+      password: accountForm.password?.trim() || undefined,
+      realName: accountForm.realName.trim(),
+      idCard: accountForm.idCard.trim(),
+      phone: accountForm.phone.trim()
+    });
+    accountDialog.visible = false;
+    // 明文初始密码一次性展示（后端不落库不记日志，关闭后无法找回，仅可重置）
+    modal.alert(`账号创建成功，请妥善保存并线下告知学员：<br/>用户名：<b>${accountForm.username.trim()}</b><br/>初始密码：<b>${res.data || ''}</b><br/><span style="color:#909399;font-size:12px">初始密码仅本次展示，关闭后无法找回（可重置）</span>`);
+    await getList();
+  } finally {
+    accountDialog.loading = false;
+  }
+};
+
+/** 重置账密学员登录密码（FR-AU10）：新密码一次性返回 */
+const handleResetPassword = async (row: AppUserVO) => {
+  await modal.confirm(`确认重置学员「${row.username}」的登录密码？重置后原密码立即失效。`);
+  const res = await resetStudentPassword(row.id);
+  modal.alert(`新密码：<b>${res.data || ''}</b><br/>请妥善保存并线下告知学员（仅本次展示，关闭后无法找回）。`);
 };
 
 onMounted(() => {

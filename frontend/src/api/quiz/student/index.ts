@@ -1,7 +1,7 @@
 import type { PageResult } from '@/api/types';
 import type { AxiosPromise } from '@/utils/api-types';
 import request from '@/utils/request';
-import type { AppUserVO, EnrollmentVO, StudentProfileForm, StudentQuery } from './types';
+import type { AppUserVO, EnrollmentVO, StudentAccountCreateForm, StudentProfileForm, StudentQuery } from './types';
 
 // 查询学员分页列表（昵称/手机号模糊，状态精确）
 export function listStudent(query: StudentQuery): AxiosPromise<PageResult<AppUserVO>> {
@@ -42,5 +42,22 @@ export function updateStudentProfile(id: string | number, data: StudentProfileFo
     url: `/quiz/student/${id}/profile`,
     method: 'put',
     data: data
+  });
+}
+
+// 新建学员账密账号（FR-A13：五项录入，密码留空自动生成；返回明文初始密码一次性展示）
+export function createStudentAccount(data: StudentAccountCreateForm): AxiosPromise<string> {
+  return request({
+    url: '/quiz/student',
+    method: 'post',
+    data: data
+  });
+}
+
+// 重置学员登录密码（仅账密账号；返回明文新密码一次性展示）
+export function resetStudentPassword(id: string | number): AxiosPromise<string> {
+  return request({
+    url: `/quiz/student/${id}/password`,
+    method: 'put'
   });
 }
