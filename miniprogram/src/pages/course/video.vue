@@ -1,5 +1,5 @@
 <script setup>
-// 课时播放页：play-auth 签名地址播放 + 断点续看 + 进度上报（FR-V03/V06/V07/V14/V15/V17）
+// 课时播放页：play-auth 签名地址播放 + 断点续看 + 进度上报 + 防快进（FR-V03/V06/V07/V09/V14/V15/V17）
 import { ref } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { apiPlayAuth, apiReportProgress } from '@/api/video'
@@ -21,6 +21,11 @@ let playedMs = 0 // 本次未上报的有效播放时长（wall-clock，仅播�
 let lastTick = 0
 let timer = null
 let currentTime = 0 // 当前播放位置（秒，浮点）
+let maxAllowedTime = 0 // 已允许播放到达的最大进度（秒），超过即判定为快进
+let reverting = false // 正在把进度拉回允许位置
+let lastRevertTipAt = 0
+// 正常播放 timeupdate 间隔约 0.25~1 秒，留 1.5 秒容差避免误判
+const FORWARD_TOLERANCE = 1.5
 
 onLoad((query) => {
   videoId.value = query.id
@@ -38,6 +43,9 @@ async function loadAuth() {
   loadError.value = ''
   try {
     auth.value = await apiPlayAuth(videoId.value)
+    // 断点续看位置视为合法起点，其余进度只能顺序播放到达
+    const lastPos = auth.value.lastPositionSeconds || 0
+    maxAllowedTime = auth.value.completed === 1 ? 0 : (lastPos > 5 ? lastPos : 0)
     uni.setNavigationBarTitle({ title: auth.value.title || '课时播放' })
   } catch (e) {
     loadError.value = (e && e.message) || '获取播放地址失败'
@@ -108,8 +116,35 @@ function onEnded() {
   reportProgress()
 }
 
+// 防快进（FR-V09）：拖进度条跳转超过允许进度时，立刻拉回并提示
+function rollbackToAllowed() {
+  const target = Math.max(0, maxAllowedTime)
+  currentTime = target
+  lastTick = Date.now()
+  reverting = true
+  seekTo(target)
+  const now = Date.now()
+  if (now - lastRevertTipAt > 2000) {
+    lastRevertTipAt = now
+    uni.showToast({ title: '学习过程中不允许快进', icon: 'none' })
+  }
+}
+
 function onTimeUpdate(e) {
-  currentTime = (e.detail && e.detail.currentTime) || 0
+  const t = (e.detail && e.detail.currentTime) || 0
+  if (t > maxAllowedTime + FORWARD_TOLERANCE) {
+    if (!reverting) {
+      rollbackToAllowed()
+    }
+    return
+  }
+  if (reverting) {
+    reverting = false
+  }
+  currentTime = t
+  if (t > maxAllowedTime) {
+    maxAllowedTime = t
+  }
   const now = Date.now()
   if (playing && lastTick) {
     playedMs += now - lastTick
@@ -188,6 +223,7 @@ function goBuy() {
         controls
         autoplay
         show-center-play-btn
+        :enable-progress-gesture="false"
         :enable-play-gesture="true"
         @play="onPlay"
         @pause="onPause"
