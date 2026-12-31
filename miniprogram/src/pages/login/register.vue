@@ -93,7 +93,7 @@ async function submit() {
 
     <view class="form">
       <view class="form-item">
-        <view class="item-label">用户名</view>
+        <view class="item-label"><text class="required-star">*</text>用户名</view>
         <input
           v-model="form.username"
           class="form-input"
@@ -103,7 +103,7 @@ async function submit() {
         />
       </view>
       <view class="form-item">
-        <view class="item-label">密码</view>
+        <view class="item-label"><text class="required-star">*</text>密码</view>
         <input
           v-model="form.password"
           class="form-input"
@@ -114,7 +114,7 @@ async function submit() {
         />
       </view>
       <view class="form-item">
-        <view class="item-label">确认密码</view>
+        <view class="item-label"><text class="required-star">*</text>确认密码</view>
         <input
           v-model="form.confirmPassword"
           class="form-input"
@@ -125,7 +125,7 @@ async function submit() {
         />
       </view>
       <view class="form-item">
-        <view class="item-label">姓名</view>
+        <view class="item-label"><text class="required-star">*</text>姓名</view>
         <input
           v-model="form.realName"
           class="form-input"
@@ -135,7 +135,7 @@ async function submit() {
         />
       </view>
       <view class="form-item">
-        <view class="item-label">身份证号</view>
+        <view class="item-label"><text class="required-star">*</text>身份证号</view>
         <input
           v-model="form.idCard"
           class="form-input"
@@ -146,7 +146,7 @@ async function submit() {
         />
       </view>
       <view class="form-item">
-        <view class="item-label">手机号</view>
+        <view class="item-label"><text class="required-star">*</text>手机号</view>
         <input
           v-model="form.phone"
           class="form-input"
@@ -211,6 +211,11 @@ async function submit() {
 .item-label {
   font-size: 22rpx;
   color: #8a90a0;
+}
+
+.required-star {
+  color: #e53935;
+  margin-right: 6rpx;
 }
 
 .form-input {
