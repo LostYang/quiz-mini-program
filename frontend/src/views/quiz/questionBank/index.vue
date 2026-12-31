@@ -339,7 +339,7 @@ const {
 const chapterDialog = ref({ visible: false, bankId: undefined as string | number | undefined, bankName: '' });
 /** 按工种过滤后的科目选项（表单/章节对话框打开时用表单工种，否则用查询区工种） */
 const filteredSubjectOptions = computed(() => {
-  const wtId = chapterDialog.value.visible || dialog.value.visible ? formWorkTypeId.value : queryWorkTypeId.value;
+  const wtId = chapterDialog.value.visible || dialog.visible ? formWorkTypeId.value : queryWorkTypeId.value;
   if (wtId === undefined || wtId === null || wtId === '') return subjectOptions.value;
   return subjectOptions.value.filter((s) => s.workTypeId === wtId);
 });
@@ -436,7 +436,8 @@ const handleUpdate = async (row: QuestionBankVO) => {
   Object.assign(form.value, detail);
   const subject = subjectOptions.value.find((s) => s.id === detail.subjectId);
   formWorkTypeId.value = subject?.workTypeId;
-  dialog.value = { visible: true, title: '修改题库' };
+  dialog.visible = true;
+  dialog.title = '修改题库';
 };
 /** 上架/下架 */
 const handleToggleStatus = async (row: QuestionBankVO) => {
