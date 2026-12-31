@@ -32,7 +32,41 @@
 - 需求文档：根目录 `微信刷题小程序-需求文档.md`，一切需求以它为准；范围边界见其 §5.8。
 - 金额单位分、时长单位秒；兑换码库存 SHA-256 哈希；学员端接口前缀 `/api`。
 
-## 3. 工作约定
+## 3. 本地开发环境信息（2026-12-31 确认）
+
+### 本机
+
+- JDK 21：`D:\software\jdk\jdk21\jdk-21.0.13.1_windows-x64_bin\jdk-21.0.13.1`（系统默认 PATH 上是 JDK 1.8，启动后端必须显式用此路径）。
+- Node v24.21.0 / npm 11.19.0。
+- 本机 MySQL 客户端 `mysql` 不可用，直连数据库可用后端依赖的 `mysql-connector-j-8.0.33.jar`（`~/.m2`）。
+
+### 开发数据库（dev，`application-dev.yml` 使用）
+
+- MySQL：`jdbc:mysql://10.254.21.159:3306/wx_quiz_dev`（账号密码见 `application-dev.yml`）。
+- Redis：`192.168.10.126:6379`（复用 192.168.10.126 上的 Redis，密码见 `application-dev.yml`）。
+
+### 192.168.10.126 上的公共组件
+
+| 组件 | 版本 | 端口 | 账号 |
+| --- | --- | --- | --- |
+| MySQL | 8.0.46 | 3306 | root（密码见 `application-dev.yml`） |
+| Redis | 8.12.2 Windows x64 | 6379 | 有密码（见 `application-dev.yml`） |
+| MinIO | RELEASE.2025-07-23 | API 9000 / 控制台 9001 | 见 `application-dev.yml` |
+
+### 微信小程序
+
+- AppID：`wxfc1bb94f74df5eee`
+- AppSecret：已配置在 `application.yml` 的 `quiz.wx.secret`，此处不重复记录。
+
+### 本地启动方式
+
+- 后端（端口 8080）：`backend\ruoyi-admin\target` 下执行
+  `& "D:\software\jdk\jdk21\jdk-21.0.13.1_windows-x64_bin\jdk-21.0.13.1\bin\java.exe" -Dfile.encoding=UTF-8 -jar ruoyi-admin.jar --spring.profiles.active=dev`
+  （或 IDE 中启动 `DromaraApplication`，需将项目 JDK 指向上述 JDK21）。
+- 管理端前端（端口 5173）：`frontend` 下 `npm run dev`。
+- 小程序 H5 模式：`miniprogram` 下 `npm run dev:h5`；微信真机/开发者工具模式 `npm run dev:mp-weixin`。
+
+## 4. 工作约定
 
 - 回复与代码注释一律使用中文。
 - 新建文件前先确认同名文件是否已存在（曾发生过覆盖事故）。
