@@ -8,6 +8,9 @@ alter table app_user
     add column username varchar(30) default null comment '登录用户名（FR-A11/A12 账密登录；微信登录账号为空；全局唯一）' after unionid,
     add column password_hash varchar(100) default null comment '登录密码哈希（BCrypt；微信登录账号为空）' after username,
     add unique key uk_app_user_username (username);
+-- 1.1) openid 改为可空：账密注册账号无 openid（Field 'openid' doesn't have a default value 会导致注册失败）
+alter table app_user
+    modify column openid varchar(64) default null comment '微信 openid（账密注册账号为空，唯一索引允许多个 NULL）';
 -- 2) 学员管理下新增按钮权限（FR-AU10 新建学员账号 / 重置密码）
 delete from sys_menu where menu_id between 1761500000000000153 and 1761500000000000154;
 insert into sys_menu values(1761500000000000153, '新建学员账号', 1761500000000000071, 3, '', null, '', 'N', 'Y', 'F', '0', '0', 'quiz:student:add', '#', '', '', 103, 1, sysdate(), null, null, '后台创建账密学员账号（FR-A13），学员免注册直接登录');

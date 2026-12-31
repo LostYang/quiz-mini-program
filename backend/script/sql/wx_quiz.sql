@@ -18,7 +18,7 @@
 create table app_user
 (
     id          bigint       not null comment '主键',
-    openid      varchar(64)  not null comment '微信 openid',
+    openid      varchar(64)  default null comment '微信 openid（账密注册账号为空，唯一索引允许多个 NULL）',
     unionid     varchar(64)  default null comment '微信 unionid',
     username    varchar(30)  default null comment '登录用户名（FR-A11/A12 账密登录；微信登录账号为空；全局唯一）',
     password_hash varchar(100) default null comment '登录密码哈希（BCrypt；微信登录账号为空）',
