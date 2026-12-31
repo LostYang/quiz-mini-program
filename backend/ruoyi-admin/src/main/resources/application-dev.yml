@@ -102,10 +102,10 @@ spring:
           driverClassName: com.mysql.cj.jdbc.Driver
           # jdbc 所有参数配置参考 https://lionli.blog.csdn.net/article/details/122018562
           # rewriteBatchedStatements=true 批处理优化 大幅提升批量插入更新删除性能(对数据库有性能损耗 使用批量操作应考虑性能问题)
-          # 库名用 wx_quiz_dev（10.254.21.159 上已有 ry-vue 库，避免冲突）
-          url: jdbc:mysql://10.254.21.159:3306/wx_quiz_dev?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&autoReconnect=true&rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true
+          # 库名 wx_quiz_dev，复用 192.168.10.126 上的公共 MySQL
+          url: jdbc:mysql://192.168.10.126:3306/wx_quiz_dev?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8&autoReconnect=true&rewriteBatchedStatements=true&allowPublicKeyRetrieval=true&nullCatalogMeansCurrent=true
           username: root
-          password: Cmdi@1234
+          password: 123456
 #        # 从库数据源
 #        slave:
 #          lazy: true
