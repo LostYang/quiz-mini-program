@@ -67,10 +67,10 @@ spring:
   # 文件上传
   servlet:
     multipart:
-      # 单个文件大小
-      max-file-size: 10MB
+      # 单个文件大小（视频课时源文件可达 GB 级，/quiz/video/upload 走该限制）
+      max-file-size: 2GB
       # 设置总上传的文件大小
-      max-request-size: 20MB
+      max-request-size: 2GB
   mvc:
     # 设置静态资源路径 防止所有请求都去查静态资源
     static-path-pattern: /static/**
@@ -446,7 +446,7 @@ quiz:
       enabled: true
       # 每分钟轮询一次待转码队列
       cron: '0 */1 * * * ?'
-      # ffmpeg 可执行文件路径（默认 PATH 查找；容器部署写绝对路径）
+      # ffmpeg 可执行文件路径（默认 PATH 查找；容器部署写绝对路径；本机绝对路径在 application-dev.yml 覆盖）
       ffmpeg-path: ffmpeg
       # 每轮最多转码的课时数（CPU 密集，串行小批量防打满机器）
       batch-size: 2

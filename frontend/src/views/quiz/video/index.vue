@@ -217,7 +217,7 @@
 
 <script setup name="QuizVideo" lang="ts">
 // 视频课程管理：章节 + 课时 + MinIO 上传（后端 /quiz/video/**）
-import { onMounted, reactive, ref } from 'vue';
+import { onMounted, onUnmounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { listCourse } from '@/api/quiz/course';
 import type { CourseVO } from '@/api/quiz/course/types';
@@ -287,10 +287,56 @@ async function loadVideos() {
       pageSize: 100
     });
     videoList.value = res.data?.rows || [];
+    scheduleTranscodePolling();
   } finally {
     loading.value = false;
   }
 }
+
+// ---------- 转码状态自动刷新 ----------
+// 列表存在待转码/转码中的课时时每 10 秒轮询一次，全部终态（成功/失败）后停止
+let transcodeTimer: ReturnType<typeof setInterval> | undefined;
+
+function scheduleTranscodePolling() {
+  const inFlight = videoList.value.some((v) => v.transcodeStatus === 'PENDING' || v.transcodeStatus === 'PROCESSING');
+  if (!inFlight) {
+    stopTranscodePolling();
+    return;
+  }
+  if (!transcodeTimer) {
+    transcodeTimer = setInterval(async () => {
+      // 轮询静默刷新：不触发表格 loading，弹窗/筛选操作期间跳过
+      if (saving.value || uploading.value) return;
+      const res = await listVideo({
+        courseId: query.courseId,
+        chapterId: query.chapterId,
+        transcodeStatus: query.transcodeStatus,
+        pageNum: 1,
+        pageSize: 100
+      });
+      const rows = res.data?.rows || [];
+      const stillInFlight = rows.some((v) => v.transcodeStatus === 'PENDING' || v.transcodeStatus === 'PROCESSING');
+      const changed = JSON.stringify(rows.map((r: VideoVO) => [r.id, r.transcodeStatus, r.duration])) !==
+        JSON.stringify(videoList.value.map((r) => [r.id, r.transcodeStatus, r.duration]));
+      videoList.value = rows;
+      if (!stillInFlight) {
+        stopTranscodePolling();
+      }
+      if (changed && !stillInFlight) {
+        ElMessage.success('转码已全部完成');
+      }
+    }, 10000);
+  }
+}
+
+function stopTranscodePolling() {
+  if (transcodeTimer) {
+    clearInterval(transcodeTimer);
+    transcodeTimer = undefined;
+  }
+}
+
+onUnmounted(stopTranscodePolling);
 
 function chapterName(chapterId: string) {
   return chapterOptions.value.find((c) => c.id === chapterId)?.name || '-';
@@ -327,10 +373,35 @@ async function handleUpload({ file }: { file: File }) {
   try {
     const res = await uploadVideo(file);
     form.fileUrl = res.data;
-    ElMessage.success('视频已上传至 MinIO');
+    // 上传后浏览器自动探测视频时长并填充（保存时可修改；后端转码成功时会兜底回填）
+    const duration = await readVideoDuration(file);
+    if (duration > 0) {
+      form.duration = Math.round(duration);
+      ElMessage.success(`视频已上传至 MinIO，已识别时长 ${formatDuration(form.duration)}`);
+    } else {
+      ElMessage.success('视频已上传至 MinIO（时长将由转码完成后自动识别）');
+    }
   } finally {
     uploading.value = false;
   }
+}
+
+/** 通过 video 元素读取视频元数据时长（秒），失败返回 0 */
+function readVideoDuration(file: File): Promise<number> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.onloadedmetadata = () => {
+      URL.revokeObjectURL(url);
+      resolve(Number.isFinite(video.duration) ? video.duration : 0);
+    };
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(0);
+    };
+    video.src = url;
+  });
 }
 
 async function submitForm() {

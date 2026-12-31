@@ -45,6 +45,7 @@ public class VideoTranscodeService {
     private static final String M3U8 = "index.m3u8";
 
     private final CourseVideoMapper videoMapper;
+    private final org.dromara.quiz.mapper.CourseMapper courseMapper;
     private final VideoStorageService storageService;
     private final VideoProperties videoProperties;
 
@@ -144,12 +145,13 @@ public class VideoTranscodeService {
             // 2. ffmpeg 转 720P HLS
             Path outDir = workDir.resolve("hls");
             Files.createDirectories(outDir);
-            runFfmpeg(videoId, sourceFile, outDir);
+            long durationSeconds = runFfmpeg(videoId, sourceFile, outDir);
             // 3. 产物回传 MinIO（版本化前缀，替换视频互不覆盖）
             String prefix = "video/hls/" + videoId + "/v" + (video.getVersion() == null ? 1 : video.getVersion()) + "/";
             uploadOutputs(outDir, prefix);
-            // 4. 回写状态与播放地址
-            markSuccess(videoId, prefix + M3U8);
+            // 4. 回写状态与播放地址（duration 为 0 时用 ffmpeg 探测时长回填）
+            markSuccess(videoId, prefix + M3U8,
+                (video.getDuration() == null || video.getDuration() <= 0) ? durationSeconds : null);
             log.info("课时[{}]转码完成：hlsUrl={}", videoId, prefix + M3U8);
             return true;
         } catch (ServiceException e) {
@@ -168,8 +170,10 @@ public class VideoTranscodeService {
 
     /**
      * 调用 ffmpeg 生成 720P HLS 分片（libx264 + aac，10 秒一片，全量列表）
+     *
+     * @return 源视频时长（秒，四舍五入）；解析失败返回 -1
      */
-    private void runFfmpeg(Long videoId, Path sourceFile, Path outDir) throws Exception {
+    private long runFfmpeg(Long videoId, Path sourceFile, Path outDir) throws Exception {
         VideoProperties.Transcode cfg = videoProperties.getTranscode();
         Path playlist = outDir.resolve(M3U8);
         ProcessBuilder builder = new ProcessBuilder(
@@ -212,6 +216,28 @@ public class VideoTranscodeService {
         if (!Files.exists(playlist)) {
             throw new IllegalStateException("ffmpeg 未产出播放列表 " + M3U8);
         }
+        return parseDuration(ffmpegLog.toString());
+    }
+
+    /**
+     * 从 ffmpeg 日志解析源视频时长（"Duration: HH:MM:SS.xx" 行）
+     *
+     * @return 秒（四舍五入），解析不到返回 -1
+     */
+    private long parseDuration(String ffmpegLog) {
+        if (ffmpegLog == null) {
+            return -1;
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+            .compile("Duration:\\s*(\\d+):(\\d{2}):(\\d{2})(?:\\.(\\d+))?")
+            .matcher(ffmpegLog);
+        if (!matcher.find()) {
+            return -1;
+        }
+        long seconds = Long.parseLong(matcher.group(1)) * 3600L
+            + Long.parseLong(matcher.group(2)) * 60L
+            + Long.parseLong(matcher.group(3));
+        return seconds;
     }
 
     /**
@@ -233,11 +259,31 @@ public class VideoTranscodeService {
     }
 
     private void markSuccess(Long videoId, String hlsUrl) {
-        videoMapper.update(null, Wrappers.lambdaUpdate(CourseVideo.class)
+        markSuccess(videoId, hlsUrl, null);
+    }
+
+    /**
+     * 转码成功回写：播放地址 + 状态；durationSeconds 非空时回填课时时长（上传时未填的场景）
+     */
+    private void markSuccess(Long videoId, String hlsUrl, Long durationSeconds) {
+        int updated = videoMapper.update(null, Wrappers.lambdaUpdate(CourseVideo.class)
             .set(CourseVideo::getTranscodeStatus, "SUCCESS")
             .set(CourseVideo::getHlsUrl, hlsUrl)
             .set(CourseVideo::getTranscodeError, null)
+            .set(durationSeconds != null && durationSeconds > 0, CourseVideo::getDuration, durationSeconds)
             .eq(CourseVideo::getId, videoId));
+        // 时长回填后同步课程总时长统计
+        if (updated == 1 && durationSeconds != null && durationSeconds > 0) {
+            CourseVideo video = videoMapper.selectById(videoId);
+            if (video != null) {
+                Long total = videoMapper.selectList(Wrappers.lambdaQuery(CourseVideo.class)
+                        .eq(CourseVideo::getCourseId, video.getCourseId()))
+                    .stream().mapToLong(v -> v.getDuration() == null ? 0 : v.getDuration()).sum();
+                courseMapper.update(Wrappers.lambdaUpdate(org.dromara.quiz.domain.Course.class)
+                    .set(org.dromara.quiz.domain.Course::getTotalDuration, total)
+                    .eq(org.dromara.quiz.domain.Course::getId, video.getCourseId()));
+            }
+        }
     }
 
     private void markFailed(Long videoId, String reason) {
