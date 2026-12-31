@@ -151,14 +151,14 @@ spring:
 --- # redis 单机配置(单机与集群只能开启一个另一个需要注释掉)
 spring.data:
   redis:
-    # 地址
-    host: localhost
+    # 地址（本地未装 Redis，复用 192.168.10.126 上的 Redis）
+    host: 192.168.10.126
     # 端口，默认为6379
     port: 6379
     # 数据库索引
     database: 0
-    # redis 密码（本地解压版 Redis 未设置密码，不配置该属性即无密码）
-    # password:
+    # redis 密码
+    password: 123456
     # 连接超时时间
     timeout: 10s
     # 是否开启ssl
@@ -324,3 +324,14 @@ justauth:
       client-id: 10**********6
       client-secret: 1f7d08**********5b7**********29e
       redirect-uri: ${justauth.address}/social-callback?source=gitea
+
+--- # 刷题平台本地联调配置（本地未装 MinIO/ffmpeg，复用 192.168.10.126 上的 MinIO）
+quiz:
+  minio:
+    endpoint: http://192.168.10.126:9000
+    access-key: minioadmin
+    secret-key: minioadmin
+  video:
+    transcode:
+      # 本机 ffmpeg 安装在 D:\software\ffmpeg（不在 PATH 上），必须写绝对路径
+      ffmpeg-path: D:/software/ffmpeg/ffmpeg.exe
