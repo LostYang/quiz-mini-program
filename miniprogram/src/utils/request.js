@@ -60,10 +60,16 @@ function renewSession() {
  */
 function doRequest(options, retried, resolve, reject) {
   const { url, method = 'GET', data = {} } = options
+  // GET 查询参数剔除 undefined/null：uni.request 会把它们序列化成字符串 "undefined"，
+  // 导致后端 Long 等类型参数绑定失败（如错题本未选课程时 courseId=undefined）
+  let payload = data
+  if (method.toUpperCase() === 'GET' && payload && typeof payload === 'object' && !Array.isArray(payload)) {
+    payload = Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== undefined && v !== null))
+  }
   uni.request({
     url: BASE_URL + url,
     method,
-    data,
+    data: payload,
     timeout: 15000,
     header: Object.assign(
       { 'Content-Type': 'application/json' },

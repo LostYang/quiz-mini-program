@@ -57,12 +57,15 @@ async function refresh() {
 async function load() {
   loading.value = true
   try {
-    const page = await apiWrongBook({
+    const params = {
       pageNum: pageNum.value,
       pageSize: 20,
-      courseId: selectedCourse.value || undefined,
       onlyUnmastered: onlyUnmastered.value ? 1 : 0
-    })
+    }
+    if (selectedCourse.value) {
+      params.courseId = selectedCourse.value
+    }
+    const page = await apiWrongBook(params)
     rows.value = rows.value.concat(page.rows || [])
     total.value = page.total || 0
   } finally {
